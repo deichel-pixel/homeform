@@ -152,7 +152,11 @@ export const EXERCISES2 = [
     muscles: ['Brust', 'Schultern'], phases: ['main'], stress: ['shoulder'], db: true, grip: 'x', griff: 'Handflächen zeigen zueinander, Ellbogen leicht gebeugt und fest',
     tips: ['Rückenlage, Hanteln über der Brust, Arme leicht gebeugt', 'Der Ellbogenwinkel bleibt die ganze Zeit gleich: nicht drücken, nur die Arme im Bogen öffnen', 'Zur Seite senken, bis die Oberarme kurz den Boden berühren', 'Wie beim Umarmen eines Baums im Bogen zurück über die Brust'],
     view: 'side', cycle: 2800, box: { x0: -100 }, yaw: 45,
-    keys: two(SUP({ aL: { h: [-54, 64], z: -14 } , aR: { h: [-52, 64], z: 14 } }), SUP({ aL: { h: [-54, 18], z: -66 }, aR: { h: [-52, 18], z: 66 } })),
+    // Ellbogenwinkel bleibt fest (~30° gebeugt): Hand immer gleich weit von der Schulter, Ellbogen zeigt nach außen unten
+    keys: two(
+      SUP({ aL: { h: [-54, 64], z: -12, reach: 52, kp: [-56, 40], kpz: -70 }, aR: { h: [-52, 64], z: 12, reach: 52, kp: [-54, 40], kpz: 70 } }),
+      SUP({ aL: { h: [-54, 22], z: -66, reach: 52, kp: [-56, -10], kpz: -50 }, aR: { h: [-52, 22], z: 66, reach: 52, kp: [-54, -10], kpz: 50 } }),
+    ),
   },
   {
     id: 'lateralRaise', name: 'Seitheben', equip: 'db', level: 1,

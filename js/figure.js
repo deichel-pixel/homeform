@@ -13,6 +13,8 @@
 //   tw:    Grad             Oberkörper-Drehung (nur Seitenansicht), z. B. Russian Twist
 //   hz/sz: seitliche Verschiebung von Hüfte bzw. Schultern (nur Seitenansicht), sz = hz wenn nicht gesetzt
 //   aL/aR.str: Arm bleibt gestreckt (Hand in voller Armlänge Richtung Ziel)
+//   aL/aR.reach: Hand immer in diesem Abstand zur Schulter (fester Ellbogenwinkel, z. B. Fliegende)
+//   aL/aR.hh: true | [seitlich, vor, hoch] – Hand am Hinterkopf, Ellbogen zeigt zu diesem Pol (Körperachsen), folgt torso/cb/tw
 //   join: beide Hände an EINER Hantel, Arme gestreckt, aL.h gibt die Richtung (Swing, Holzhacker)
 //   kp/kpz: Pol für Ellbogen bzw. Knie (Gelenk zeigt in diese Richtung, Ziel wird exakt erreicht)
 //   lL/lR.fo: Fuß nach außen gedreht in Grad (nur Seitenansicht, z. B. Sumo)
@@ -120,7 +122,20 @@ export function computePose(p, view) {
     // str: Arm bleibt gestreckt, die Hand liegt immer in voller Armlänge in Zielrichtung (Swing, Holzhacker)
     if (joinT) aT = joinT;
     else if (a.str) aT = add(shS, mul(norm(sub(aT, shS)), SEG.ua + SEG.fa - 0.3));
-    const [elbow, hand] = a.kp
+    else if (a.reach) aT = add(shS, mul(norm(sub(aT, shS)), a.reach));
+    // hh: Hand am Hinterkopf, Ellbogen zeigt seitlich weg; folgt Neigung (torso/cb) und Drehung (tw)
+    let hhPole = null;
+    if (a.hh && side) {
+      const U = [d1[0], d1[1], 0];
+      const Lx = [perpS[0] * Math.sin(tw), perpS[1] * Math.sin(tw), Math.cos(tw)];
+      const Fx = [perpS[0] * Math.cos(tw), perpS[1] * Math.cos(tw), -Math.sin(tw)];
+      aT = add(add(add(out.head, mul(U, -2)), mul(Fx, -9)), mul(Lx, sg * 7));
+      const [pl, pf, pu] = Array.isArray(a.hh) ? a.hh : [40, 6, 4];
+      hhPole = add(add(add(shS, mul(Lx, sg * pl)), mul(Fx, pf)), mul(U, pu));
+    }
+    const [elbow, hand] = hhPole
+      ? ikPole(shS, aT, hhPole, SEG.ua, SEG.fa)
+      : a.kp
       ? ikPole(shS, aT, lift(a.kp[0], a.kp[1], (a.kpz ?? (side ? sg * 20 : 0)) + sz), SEG.ua, SEG.fa)
       : a.k
       ? aim(shS, lift(a.k[0], a.k[1], (a.kz ?? (side ? sg * 20 : 0)) + sz), aT, SEG.ua, SEG.fa)

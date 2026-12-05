@@ -25,8 +25,8 @@ const WRIST = (v) => ({
   lL: { f: [42, 7], z: -12 }, lR: { f: [44, 7], z: 12 },
 });
 
-// Arme über dem Kopf
-const ARMS_UP = { aL: { h: [6, 196], z: -16 }, aR: { h: [6, 196], z: 16 } };
+// Hände am Hinterkopf (figure.js: hh)
+const HH = { aL: { hh: [40, 6, 4] }, aR: { hh: [40, 6, 4] } };
 
 // Seitliches Schrittlaufen: Nachstellschritte, zweimal nach rechts, zweimal zurück.
 // Jeder Schritt: Fuß hebt kurz ab und setzt 22 cm weiter auf, die Hüfte wandert mit.
@@ -39,10 +39,10 @@ function shuffleKeys() {
   return seq.map(([l, r, up], i) => ({
     t: i / 16,
     pose: FS({
-      hip: [(l + r) / 2, up ? 83 : 80],
+      hip: [(l + r) / 2, up ? 86 : 83],
       aL: { h: [(l + r) / 2 - 20, 100], z: 18, kp: [(l + r) / 2 - 30, 112], kpz: 8 },
       aR: { h: [(l + r) / 2 + 20, 100], z: 18, kp: [(l + r) / 2 + 30, 112], kpz: 8 },
-      lL: { f: [l, up === 'L' ? 18 : 7] }, lR: { f: [r, up === 'R' ? 18 : 7] },
+      lL: { f: [l, up === 'L' ? 18 : 7], kp: [l, 44], kpz: 60 }, lR: { f: [r, up === 'R' ? 18 : 7], kp: [r, 44], kpz: 60 },
     }),
   }));
 }
@@ -134,13 +134,13 @@ export const EXERCISES4 = [
   {
     id: 'crossKneeRaise', name: 'Kreuz-Knieheber', equip: 'none', level: 1,
     muscles: ['Ausdauer', 'seitlicher Bauch', 'Hüftbeuger'], phases: ['warmup', 'main'], stress: [],
-    tips: ['Aufrecht stehen, beide Arme über den Kopf strecken', 'Ein Knie schräg vor den Körper hochziehen', 'Die gegenüberliegende Hand zieht herunter und tippt ans Knie, Oberkörper dreht leicht mit', 'Zurück nach oben strecken, dann die andere Seite, ohne zu springen'],
-    view: 'side', cycle: 1800, yaw: 55,
+    tips: ['Aufrecht stehen, Hände locker an den Hinterkopf, Ellbogen weit offen', 'Ein Knie schräg vor den Körper hochziehen', 'Oberkörper beugen und drehen: rechter Ellbogen zum linken Knie, dann linker Ellbogen zum rechten Knie', 'Ruhig und kontrolliert abwechseln, ohne zu springen'],
+    view: 'side', cycle: 3200, yaw: 40,
     keys: [
-      { t: 0, pose: ST({ ...ARMS_UP }) },
-      { t: 0.25, pose: ST({ torso: 16, tw: -28, head: -10, aL: { h: [30, 86], z: 8 }, aR: { h: [-14, 104], z: 24 }, lR: { f: [24, 52], ft: -30, z: 0 } }) },
-      { t: 0.5, pose: ST({ ...ARMS_UP }) },
-      { t: 0.75, pose: ST({ torso: 16, tw: 28, head: -10, aR: { h: [30, 86], z: -8 }, aL: { h: [-14, 104], z: -24 }, lL: { f: [24, 52], ft: -30, z: 0 } }) },
+      { t: 0, pose: ST({ ...HH }) },
+      { t: 0.25, pose: ST({ hip: [0, 89], torso: 32, cb: 32, tw: 35, head: 5, aL: { hh: [40, 6, 4] }, aR: { hh: [0, 30, -40] }, lL: { f: [24, 72], ft: -30, z: 4 } }) },
+      { t: 0.5, pose: ST({ ...HH }) },
+      { t: 0.75, pose: ST({ hip: [0, 89], torso: 32, cb: 32, tw: -35, head: 5, aR: { hh: [40, 6, 4] }, aL: { hh: [0, 30, -40] }, lR: { f: [24, 72], ft: -30, z: -4 } }) },
     ],
   },
   {
@@ -240,8 +240,8 @@ export const EXERCISES4 = [
     tips: ['Rücken auf der Kiste, Hanteln über der Brust', 'Der Ellbogenwinkel bleibt die ganze Zeit gleich: nicht drücken', 'Arme im weiten Bogen zur Seite senken, bis du die Brust dehnst', 'Wie beim Umarmen eines Baums zurück über die Brust'],
     view: 'side', cycle: 3000, box: { x0: -110, w: 220 }, yaw: 45, props: [BENCH],
     keys: two(
-      SUPB({ aL: { h: [-54, 104], z: -14 }, aR: { h: [-52, 104], z: 14 } }),
-      SUPB({ aL: { h: [-54, 64], z: -64 }, aR: { h: [-52, 64], z: 64 } }),
+      SUPB({ aL: { h: [-54, 104], z: -12, reach: 52, kp: [-56, 80], kpz: -70 }, aR: { h: [-52, 104], z: 12, reach: 52, kp: [-54, 80], kpz: 70 } }),
+      SUPB({ aL: { h: [-54, 64], z: -66, reach: 52, kp: [-56, 30], kpz: -50 }, aR: { h: [-52, 64], z: 66, reach: 52, kp: [-54, 30], kpz: 50 } }),
     ),
   },
   {
