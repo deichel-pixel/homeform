@@ -1,10 +1,11 @@
-// HomeForm – App (Phase 1–4: Onboarding, Test, Plan, Player, Anpassung, Joker, Streak, Sicherung)
+// HomeForm – App (Onboarding, Test, Plan, Player, Anpassung, Joker, Streak, Sicherung, Material)
 import { Figure, enableRotate, canTop } from './figure.js';
 import { EXERCISES, byId, EQUIP_LABEL, PHASE_LABEL } from './exercises.js';
 import {
   LEVELS, TAKT, MINUTES, FOCUS_LABEL, effDays, splitFor, splitName,
-  buildWorkout, timeline, totalSecs, alternatives, suggestWeight, bestAlternative,
+  buildWorkout, timeline, totalSecs, alternatives, bestAlternative,
   describe, stepLabel, FORMAT_LABEL, FORMAT_INFO,
+  migrateProfile, allocate, adjWeights, itemLabel, dbItems, dbText, materials, trainedMuscles,
 } from './plan.js';
 import {
   JOKER_MONTH, JOKER_MAX, accrueJokers, planBlock, blockDays, unblock, skipOf, isFixedBlocked,
@@ -20,7 +21,9 @@ const GOALS = {
   fit: { ic: '⚡', t: 'Allgemein fit', d: 'Ausgewogene Mischung aus Kraft und Ausdauer' },
 };
 const ISSUES = { knee: 'Knie', back: 'Rücken', shoulder: 'Schulter', wrist: 'Handgelenk' };
-const DB_WEIGHTS = [1, 2, 3, 4, 5, 6, 7.5, 8, 10, 12, 12.5, 15, 17.5, 20, 22.5, 25];
+const DB_WEIGHTS = [1, 1.5, 2, 2.5, 3, 4, 5, 6, 7, 7.5, 8, 9, 10, 12, 12.5, 14, 15, 16, 17.5, 20, 22.5, 24, 25, 30];
+const PLATES = [0.5, 1, 1.25, 2, 2.5, 5, 10];
+const HANDLES = [0.5, 1, 1.5, 2, 2.5, 3, 3.5, 4, 5];
 const FEEDBACK = { easy: 'Zu leicht', ok: 'Passt', hard: 'Zu schwer' };
 const TESTS = {
   pushup: { ex: 'pushup', title: 'Liegestütze', mode: 'max', unit: 'Wdh.', th: [10, 25],
@@ -37,6 +40,7 @@ const TESTS = {
 const load = () => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; } };
 const DEFAULTS = () => ({ profile: null, settings: { sound: true, vibrate: true }, tests: [], history: [], planIdx: 0, current: null, jokers: null, skips: [], adapt: { vol: 0, diff: 0, w: {}, run: 0 } });
 const S = Object.assign(DEFAULTS(), load());
+migrateProfile(S.profile);
 const save = () => localStorage.setItem(KEY, JSON.stringify(S));
 
 // ---------- Hilfen ----------
@@ -48,16 +52,70 @@ const kg = (n) => String(n).replace('.', ',');
 const scoreOf = (k, v) => { const t = TESTS[k].th; return v < t[0] ? 0 : v <= t[1] ? 1 : 2; };
 const mmss = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 
-function dbLabel(db) {
-  if (db.mode === 'fixed') return 'Kurzhanteln: ' + db.fixed.map(kg).join(', ') + ' kg';
-  if (db.mode === 'adjustable') return `Kurzhanteln verstellbar bis ${kg(db.max)} kg`;
-  return 'Keine Kurzhanteln';
-}
 function equipLabel(p) {
-  const out = [dbLabel(p.db)];
+  const items = dbItems(p);
+  const out = [items.length ? 'Kurzhanteln: ' + items.map(itemLabel).join(', ') : 'Keine Kurzhanteln'];
   if (p.bar) out.push('Klimmzugstange');
   if (p.bands) out.push('Widerstandsbänder');
+  if (p.box) out.push('Kiste als Bank');
   return out.join(' · ');
+}
+
+// ---------- Material-Editor (Onboarding und Profil) ----------
+// E = { db: { items }, bar, bands, box }
+function equipBody(E) {
+  const sel = (act, v, val, list) => `<select class="sel" data-chg="${act}" data-v="${v}">${list.map((x) => `<option value="${x}" ${x == val ? 'selected' : ''}>${kg(x)} kg</option>`).join('')}</select>`;
+  const cnt = (v, n, act = 'cnt') => `<span class="mini"><button data-act="${act}" data-v="${v}:-1" aria-label="Weniger">−</button><b>${n}</b><button data-act="${act}" data-v="${v}:1" aria-label="Mehr">+</button></span>`;
+  const del = (act, v) => `<button class="back sm" data-act="${act}" data-v="${v}" aria-label="Entfernen">✕</button>`;
+  const range = (l) => (l.length ? `${kg(l[0])}–${kg(l[l.length - 1])} kg` : '–');
+  const items = E.db.items.map((it, i) => {
+    if (it.type === 'fixed') {
+      return `<div class="dbitem">
+        <div class="row spread"><b>Feste Hantel${it.count > 1 ? 'n' : ''}</b>${del('del', i)}</div>
+        <div class="row spread"><span class="small muted">Gewicht pro Hantel</span>${sel('fkg', i, it.kg, DB_WEIGHTS)}</div>
+        <div class="row spread"><span class="small muted">Anzahl</span>${cnt(i, it.count)}</div>
+      </div>`;
+    }
+    const one = [...adjWeights(it, 1).keys()], pair = it.count >= 2 ? [...adjWeights(it, 2).keys()] : [];
+    return `<div class="dbitem">
+      <div class="row spread"><b>Verstellbare Hantel${it.count > 1 ? 'n' : ''}</b>${del('del', i)}</div>
+      <div class="row spread"><span class="small muted">Anzahl Griffe</span>${cnt(i, it.count)}</div>
+      <div class="row spread"><span class="small muted">Ein Griff wiegt</span>${sel('handle', i, it.handle, HANDLES)}</div>
+      <p class="small muted" style="margin-top:4px">Deine Platten (Anzahl insgesamt)</p>
+      ${it.plates.map((pl, k) => `<div class="row spread">${sel('pkg', `${i}:${k}`, pl.kg, PLATES)}${cnt(`${i}:${k}`, pl.count, 'pcnt')}${del('pdel', `${i}:${k}`)}</div>`).join('')}
+      <button class="link" data-act="padd" data-v="${i}" style="color:var(--accent);text-align:left">+ Platte hinzufügen</button>
+      <p class="small muted">Möglich: einzeln ${range(one)}${it.count >= 2 ? `, als Paar ${range(pair)}` : ''}. Im Workout bleibt sie auf einem Gewicht.</p>
+    </div>`;
+  }).join('');
+  const yn = (key, label, hint) => `
+    <div class="card stack"><div><h3>${label}</h3><p class="small muted">${hint}</p></div>
+      <div class="seg"><button class="chip ${E[key] ? 'on' : ''}" data-act="yn" data-v="${key}:1">Ja</button><button class="chip ${!E[key] ? 'on' : ''}" data-act="yn" data-v="${key}:0">Nein</button></div>
+    </div>`;
+  return `
+    <div class="card stack"><h3>Kurzhanteln</h3>
+      ${items || '<p class="small muted">Noch keine. Füge alles hinzu, was du hast, z. B. 2 feste 3-kg-Hanteln, eine verstellbare und eine feste 5-kg-Hantel.</p>'}
+      <div class="row"><button class="btn ghost" data-act="addFixed">+ Feste</button><button class="btn ghost" data-act="addAdj">+ Verstellbare</button></div>
+    </div>
+    ${yn('bar', 'Klimmzugstange', 'Z. B. im Türrahmen')}
+    ${yn('bands', 'Widerstandsbänder', 'Gummibänder für Kraftübungen')}
+    ${yn('box', 'Kiste als Bank', 'Stabile Kiste, Hocker oder Truhe (ca. 40 cm hoch), auf die du dich mit dem Rücken legen kannst. Dann kommen Bank-Übungen dazu.')}`;
+}
+function equipActions(E, redraw) {
+  const it = (i) => E.db.items[+i];
+  const nums = (v) => String(v).split(':').map(Number);
+  return {
+    addFixed: () => { E.db.items.push({ type: 'fixed', kg: 5, count: 2 }); redraw(); },
+    addAdj: () => { E.db.items.push({ type: 'adj', count: 1, handle: 2, plates: [{ kg: 2.5, count: 4 }, { kg: 1.25, count: 4 }] }); redraw(); },
+    del: (i) => { E.db.items.splice(+i, 1); redraw(); },
+    cnt: (v) => { const [i, d] = nums(v); const x = it(i); x.count = Math.max(1, Math.min(x.type === 'adj' ? 4 : 6, x.count + d)); redraw(); },
+    fkg: (i, val) => { it(i).kg = +val; redraw(); },
+    handle: (i, val) => { it(i).handle = +val; redraw(); },
+    pkg: (v, val) => { const [i, k] = nums(v); it(i).plates[k].kg = +val; redraw(); },
+    pcnt: (v) => { const [i, k, d] = nums(v); const pl = it(i).plates[k]; pl.count = Math.max(1, Math.min(24, pl.count + d)); redraw(); },
+    pdel: (v) => { const [i, k] = nums(v); it(i).plates.splice(k, 1); redraw(); },
+    padd: (i) => { it(i).plates.push({ kg: 1.25, count: 4 }); redraw(); },
+    yn: (v) => { const [k, b] = v.split(':'); E[k] = b === '1'; redraw(); },
+  };
 }
 
 // ---------- Ton, Vibration, Bildschirm an ----------
@@ -123,6 +181,11 @@ app.addEventListener('click', (e) => {
   const t = e.target.closest('[data-act]');
   if (t && !t.disabled && ACT[t.dataset.act]) ACT[t.dataset.act](t.dataset.v, t, e);
 });
+// Auswahlfelder (select) melden sich über data-chg
+app.addEventListener('change', (e) => {
+  const t = e.target.closest('[data-chg]');
+  if (t && ACT[t.dataset.chg]) ACT[t.dataset.chg](t.dataset.v, t.value, e);
+});
 modal.addEventListener('click', (e) => {
   if (e.target === modal) return closeModal();
   const t = e.target.closest('[data-act]');
@@ -172,7 +235,7 @@ const OB = ['welcome', 'goal', 'days', 'blocked', 'minutes', 'equipment', 'issue
 const testKeys = () => ['pushup', 'squat', 'plank', ...(D.bar ? ['pullup'] : [])];
 
 function startOnboarding() {
-  D = { goal: null, days: 3, blocked: [], minutes: 30, db: { mode: 'none', fixed: [], max: 20 }, bar: false, bands: false, issues: [], tests: {}, retest: false };
+  D = { goal: null, days: 3, blocked: [], minutes: 30, db: { items: [] }, bar: false, bands: false, box: false, issues: [], tests: {}, retest: false };
   obGo(0);
 }
 function startRetest() {
@@ -278,40 +341,13 @@ const OBS = {
   },
 
   equipment() {
-    const db = D.db;
-    const modeBtn = (k, t) => `<button class="chip ${db.mode === k ? 'on' : ''}" data-act="mode" data-v="${k}">${t}</button>`;
-    let dbExtra = '';
-    if (db.mode === 'fixed') {
-      dbExtra = `<p class="small muted">Welche Hantelpaare hast du? (Gewicht pro Hantel)</p>
-        <div class="chips">${DB_WEIGHTS.map((w) => `<button class="chip ${db.fixed.includes(w) ? 'on' : ''}" data-act="w" data-v="${w}">${kg(w)} kg</button>`).join('')}</div>`;
-    } else if (db.mode === 'adjustable') {
-      dbExtra = `<p class="small muted">Bis wie viel kg pro Hantel lassen sie sich verstellen?</p>
-        <div class="stepper"><button data-act="mdec">−</button><div class="val" style="font-size:44px">${kg(db.max)}<span class="small muted"> kg</span></div><button data-act="minc">+</button></div>`;
-    }
-    const yn = (key, label, hint) => `
-      <div class="card stack"><div><h3>${label}</h3><p class="small muted">${hint}</p></div>
-        <div class="seg"><button class="chip ${D[key] ? 'on' : ''}" data-act="yn" data-v="${key}:1">Ja</button><button class="chip ${!D[key] ? 'on' : ''}" data-act="yn" data-v="${key}:0">Nein</button></div>
-      </div>`;
-    const ok = db.mode !== 'fixed' || db.fixed.length > 0;
     render(`${obHead(5)}
       <div class="stack-lg">
-        <div class="stack"><h2>Welche Geräte hast du zuhause?</h2><p class="muted">Ohne Geräte geht auch. Dann trainierst du mit dem eigenen Körpergewicht.</p></div>
-        <div class="card stack"><h3>Kurzhanteln</h3>
-          <div class="seg">${modeBtn('none', 'Keine')}${modeBtn('fixed', 'Feste')}${modeBtn('adjustable', 'Verstellbar')}</div>
-          ${dbExtra}
-        </div>
-        ${yn('bar', 'Klimmzugstange', 'Z. B. im Türrahmen')}
-        ${yn('bands', 'Widerstandsbänder', 'Gummibänder für Kraftübungen')}
+        <div class="stack"><h2>Welche Geräte hast du zuhause?</h2><p class="muted">Ohne Geräte geht auch. Dann trainierst du mit dem eigenen Körpergewicht. Im Profil kannst du das jederzeit ändern.</p></div>
+        ${equipBody(D)}
       </div>
-      ${footer('Weiter', ok)}`,
-    {
-      back: obBack(), next: obNext(),
-      mode: (v) => { db.mode = v; OBS.equipment(); },
-      w: (v) => { v = +v; db.fixed = db.fixed.includes(v) ? db.fixed.filter((x) => x !== v) : [...db.fixed, v].sort((a, b) => a - b); OBS.equipment(); },
-      mdec: () => { db.max = Math.max(2.5, db.max - 2.5); OBS.equipment(); },
-      minc: () => { db.max = Math.min(50, db.max + 2.5); OBS.equipment(); },
-      yn: (v) => { const [k, b] = v.split(':'); D[k] = b === '1'; OBS.equipment(); },
-    }, { keepScroll: true });
+      ${footer('Weiter')}`,
+    { back: obBack(), next: obNext(), ...equipActions(D, () => OBS.equipment()) }, { keepScroll: true });
   },
 
   issues() {
@@ -496,8 +532,8 @@ function finish(level) {
     S.profile.level = level;
     S.profile.lastTest = today();
   } else {
-    const { goal, days, blocked, minutes, db, bar, bands, issues } = D;
-    S.profile = { goal, days, blocked, minutes, db, bar, bands, issues, level, created: S.profile?.created || today(), lastTest: today(), excluded: S.profile?.excluded || [] };
+    const { goal, days, blocked, minutes, db, bar, bands, box, issues } = D;
+    S.profile = { goal, days, blocked, minutes, db, bar, bands, box, issues, level, created: S.profile?.created || today(), lastTest: today(), excluded: S.profile?.excluded || [] };
     S.planIdx = 0;
     S.adapt = DEFAULTS().adapt;
     accrueJokers(S);
@@ -513,13 +549,20 @@ function finish(level) {
 // Plan & aktuelles Workout
 // =====================================================================
 function currentWorkout() {
-  if (!S.current || S.current.idx !== S.planIdx || !S.current.blocks) {
+  if (!S.current || S.current.idx !== S.planIdx || S.current.v !== 2) {
     S.current = buildWorkout(S.profile, S.planIdx, S.adapt);
     save();
   }
   return S.current;
 }
-const wLabel = (w, id) => (w.weights[id] ? `2 × ${kg(w.weights[id])} kg` : '');
+// Karte „Heute trainiert + Material“ (Startseite und Vorschau)
+function materialCard(w) {
+  const mat = materials(S.profile, w);
+  return `<div class="card stack">
+    <div><p class="small muted">Heute trainiert</p><p><b>${trainedMuscles(w).join(' · ')}</b></p></div>
+    <div><p class="small muted" style="margin-bottom:4px">Material</p>${mat.length ? `<ul class="tips small">${mat.map((x) => `<li>${x}</li>`).join('')}</ul>` : '<p class="small">Kein Material nötig, nur etwas Platz</p>'}</div>
+  </div>`;
+}
 
 function group(list) {
   const out = [];
@@ -549,26 +592,45 @@ function showPreview() {
   const warm = group(w.warmup).map((x) => exRow(x.id, `${x.secs} s`)).join('');
   const row = (id) => {
     const e = byId(id);
-    return exRow(id, [e.muscles.slice(0, 2).join(', '), wLabel(w, id), e.sides ? 'beide Seiten' : ''].filter(Boolean).join(' · '),
+    return exRow(id, [e.muscles.slice(0, 2).join(', '), dbText(w, id), e.sides ? 'beide Seiten' : ''].filter(Boolean).join(' · '),
       `<button class="swapbtn" data-act="swap" data-v="${id}" aria-label="${e.name} tauschen">⇄</button><button class="swapbtn" data-act="strike" data-v="${id}" aria-label="${e.name} rausstreichen">✕</button>`);
   };
-  const main = w.blocks.map((b, bi) => {
-    const head = w.format === 'circuit' ? ''
-      : w.format === 'sets' ? `<p class="blockhead">Block ${bi + 1} · ${b.works.length} Sätze · ${b.setRest} s Satzpause</p>`
-        : `<p class="blockhead">${w.blocks.length > 1 ? `Pyramide ${bi + 1} · ` : ''}${b.works.join(' → ')} s</p>`;
-    return head + b.idx.map((mi) => row(w.main[mi])).join('');
-  }).join('');
-  const sub = w.format === 'circuit' ? `${w.blocks[0].works.length} Runden, ${w.blocks[0].setRest} s Pause dazwischen`
-    : w.format === 'sets' ? `${w.blockRest} s Pause zwischen den Blöcken` : `${w.blocks[0].setRest} s Pause zwischen den Stufen`;
+  const rows = (idx) => idx.map((mi) => row(w.main[mi])).join('');
+  const part = (t) => `<p class="blockhead" style="color:var(--text);font-size:14px">${t}</p>`;
+  const HALF = '<div class="note small">⏸ <b>Halbzeit:</b> 1 Minute Pause</div>';
+  const setHead = (b, i) => `<p class="blockhead">Block ${i} · 2 Sätze · ${b.setRest} s Satzpause</p>`;
+  let main = '', sub = '';
+  if (w.format === 'circuit') {
+    main = rows(w.blocks[0].idx) + `<p class="small muted">Halbzeit nach Runde ${w.half.set + 1}: 1 Minute Pause.</p>`;
+    sub = `${w.blocks[0].works.length} Runden, ${w.blocks[0].setRest} s Pause dazwischen`;
+  } else if (w.format === 'split') {
+    const G = w.blocks.length / 2;
+    main = part('Erste Hälfte') + w.blocks.slice(0, G).map((b, i) => setHead(b, i + 1) + rows(b.idx)).join('')
+      + HALF + part('Zweite Hälfte') + `<p class="small muted">Alle ${G > 1 ? G + ' Blöcke' : 'Übungen'} noch einmal in gleicher Reihenfolge, je 2 Sätze.</p>`;
+    sub = `${w.blockRest} s Pause zwischen den Blöcken`;
+  } else if (w.format === 'many') {
+    main = w.blocks.map((b, i) => (w.half && i === w.half.block + 1 ? HALF : '') + setHead(b, i + 1) + rows(b.idx)).join('');
+    sub = `${w.blockRest} s Pause zwischen den Blöcken`;
+  } else if (w.format === 'mirror') {
+    const P = w.blocks[0].works.length;
+    main = part(`Hinweg${P > 1 ? ' (2×)' : ''}`) + rows(w.blocks[0].idx) + HALF + part(`Rückweg${P > 1 ? ' (2×)' : ''}`)
+      + `<p class="small muted">Dieselben Übungen rückwärts: ${w.blocks[1].idx.map((mi) => byId(w.main[mi]).name).join(' → ')}</p>`;
+    sub = `${w.rest} s Pause zwischen den Übungen`;
+  } else {
+    main = w.blocks.map((b, bi) => (bi === 1 ? HALF : '') + `<p class="blockhead">${w.blocks.length > 1 ? `Pyramide ${bi + 1} · ` : ''}${b.works.join(' → ')} s</p>` + rows(b.idx)).join('')
+      + (w.blocks.length === 1 ? `<p class="small muted">Halbzeit nach der Stufe mit ${w.blocks[0].works[w.half.set]} s: 1 Minute Pause.</p>` : '');
+    sub = `${w.blocks[0].setRest} s Pause zwischen den Stufen`;
+  }
   const cool = group(w.cooldown).map((x) => exRow(x.id, `${x.secs} s${byId(x.id).sides ? ' · beide Seiten' : ''}`)).join('');
   render(`
     <div class="obhead"><button class="back" data-act="back" aria-label="Zurück">‹</button><span class="muted small">Workout ${w.idx + 1}</span></div>
     <div class="stack-lg">
       <div class="stack"><h1>${w.name}</h1><p class="muted">${FOCUS_LABEL[w.focus]}</p></div>
+      ${materialCard(w)}
       <div class="card row spread small">
         <span><b>${mins}</b> Min.</span><span><b>${w.main.length}</b> Übungen</span><span><b>${FORMAT_LABEL[w.format]}</b> Format</span><span><b>${w.format === 'pyramid' ? '20–' + Math.max(...w.blocks[0].works) : w.work}/${w.rest}</b> s</span>
       </div>
-      <div class="note small"><b>${describe(w)}.</b> ${FORMAT_INFO[w.format]}</div>
+      <div class="note small"><b>${describe(w)}.</b> ${FORMAT_INFO[w.format]} Zur Halbzeit gibt es 1 Minute Pause.</div>
       <section class="stack"><h3>Aufwärmen <span class="muted small">≈ ${Math.round(w.warmup.reduce((a, x) => a + x.secs, 0) / 60)} Min.</span></h3>${warm}</section>
       <section class="stack"><h3>Workout <span class="muted small">${sub}</span></h3>${main}
         <p class="small muted">Mit ⇄ tauschst du eine Übung gegen eine ähnliche.</p></section>
@@ -584,11 +646,10 @@ function showPreview() {
   });
 }
 
+// Übung tauschen und Hanteln neu zuteilen. Läuft das Workout schon, bleibt die verstellbare Hantel auf ihrem Gewicht.
 function replaceEx(w, id, nid) {
   w.main = w.main.map((x) => (x === id ? nid : x));
-  delete w.weights[id];
-  const kgv = suggestWeight(S.profile, nid, S.adapt.w[nid] || 0);
-  if (kgv) w.weights[nid] = kgv;
+  Object.assign(w, allocate(S.profile, w.main, S.adapt, PL ? w.adjSet : null));
 }
 
 // Übung rausstreichen: nur heute oder dauerhaft, Ersatz wird automatisch gewählt
@@ -646,7 +707,7 @@ let PL = null;
 
 function startWorkout() {
   const w = currentWorkout();
-  PL = { w, steps: timeline(w), i: 0, left: 0, paused: false, t0: Date.now(), total: totalSecs(w) };
+  PL = { w, steps: timeline(w), i: 0, left: 0, paused: false, t0: Date.now() };
   Sound.init();
   Wake.on();
   playerStep(0);
@@ -679,8 +740,10 @@ function startTick() {
     const num = $('#tnum');
     if (num) num.textContent = s;
     $('#ring')?.setAttribute('stroke-dashoffset', String(C * (1 - Math.max(0, PL.left) / st.secs)));
-    const doneSecs = PL.steps.slice(0, PL.i).reduce((a, x) => a + x.secs, 0) + (st.secs - PL.left);
-    $('#pbar')?.style.setProperty('width', `${Math.min(100, (doneSecs / PL.total) * 100)}%`);
+    const pct = mainPct();
+    $('#pbar')?.style.setProperty('width', `${pct}%`);
+    const pt = $('#ppct');
+    if (pt) pt.textContent = `${Math.floor(pct)} %`;
     if (s !== lastSec) { lastSec = s; if (s <= 3 && s > 0) Sound.tick(); }
     if (st.kind === 'work' && byId(st.id).sides && !PL.half && PL.left <= st.secs / 2) {
       PL.half = true;
@@ -690,6 +753,21 @@ function startTick() {
     }
     if (PL.left <= 0) playerStep(PL.i + 1);
   }, 100);
+}
+
+// Fortschritt nur im Hauptteil: Aufwärmen 0 %, Dehnen 100 %
+function mainPct() {
+  const st = PL.steps[PL.i];
+  if (!st || st.phase === 'cooldown') return 100;
+  if (st.phase === 'warmup') return 0;
+  let done = 0, total = 0;
+  PL.steps.forEach((s, k) => {
+    if (s.phase !== 'main' || s.intro) return;
+    total += s.secs;
+    if (k < PL.i) done += s.secs;
+  });
+  if (!st.intro) done += st.secs - Math.max(0, PL.left);
+  return total ? Math.min(100, (done / total) * 100) : 0;
 }
 
 function phaseLabel(st, w) {
@@ -712,15 +790,16 @@ function renderPlayer() {
     <div class="player ${work ? 'is-work' : 'is-rest'}">
       <div class="obhead">
         <button class="back" data-act="close" aria-label="Workout beenden">✕</button>
-        <div class="progress"><i id="pbar" style="width:0%"></i></div>
+        <div class="progress"><i id="pbar" style="width:${mainPct()}%"></i></div>
+        <span id="ppct" class="pct">${Math.floor(mainPct())} %</span>
       </div>
       <p class="phase">${phaseLabel(st, w)}</p>
       <div class="pfig">${figRot(id, 'lg')}</div>
       <div class="stack" style="margin-top:14px">
         <div class="row spread">
           <h2>${work ? '' : '<span class="muted small" style="display:block;font-weight:600">Als Nächstes</span>'}${e.name}</h2>
-          ${w.weights[id] ? `<span class="tag acc">${wLabel(w, id)}</span>` : ''}
         </div>
+        ${dbText(w, id) ? `<div><span class="tag acc">🏋 ${dbText(w, id)}</span></div>` : ''}
         <p class="muted small" id="sidenote">${e.sides ? (work ? 'Nach der Hälfte piept es: dann Seite wechseln.' : 'Beide Seiten, Wechsel nach der Hälfte.') : tip}</p>
       </div>
       <div class="prow">
@@ -827,6 +906,7 @@ const TABS = {
           <button class="btn" data-act="start">Workout starten</button>
           <button class="btn ghost" data-act="preview">Übungen ansehen und anpassen</button>
         </div>
+        ${materialCard(w)}
         ${days >= 28 ? `<div class="note">Dein letzter Test ist ${days} Tage her. Zeit für einen neuen Test! <button class="link" data-act="retest" style="color:var(--accent)">Jetzt testen →</button></div>` : ''}
         <div class="card">
           <div class="stat"><span>Diese Woche</span><b>${done} von ${goal} Workouts${goal < eff ? ` <span class="small muted">(Joker: ${eff - goal})</span>` : ''}</b></div>
@@ -848,12 +928,12 @@ const TABS = {
   },
 
   library(filter = 'all') {
-    const list = EXERCISES.filter((e) => filter === 'all' || e.phases.includes(filter) || e.equip === filter);
+    const list = EXERCISES.filter((e) => filter === 'all' || e.phases.includes(filter) || e.equip === filter || e.needs === filter);
     const f = (k, t) => `<button class="chip ${filter === k ? 'on' : ''}" data-act="filter" data-v="${k}">${t}</button>`;
     render(`
       <div class="stack-lg">
         <div class="stack"><h1>Übungen</h1><p class="muted small">${EXERCISES.length} Übungen, alle animiert. Tipp eine Übung an, um sie aus allen Winkeln zu sehen.</p></div>
-        <div class="chips">${f('all', 'Alle')}${f('warmup', 'Aufwärmen')}${f('main', 'Workout')}${f('cooldown', 'Dehnen')}${f('db', 'Kurzhanteln')}${f('bar', 'Stange')}</div>
+        <div class="chips">${f('all', 'Alle')}${f('warmup', 'Aufwärmen')}${f('main', 'Workout')}${f('cooldown', 'Dehnen')}${f('db', 'Kurzhanteln')}${f('bar', 'Stange')}${f('box', 'Kiste')}</div>
         <div class="grid">${list.map((e) => `
           <button class="excard" data-act="open" data-v="${e.id}">
             ${fig(e.id, '')}
@@ -891,6 +971,7 @@ const TABS = {
           <div class="stat"><span>Dauer</span><b>${p.minutes} Min.</b></div>
           <div class="stat"><span>Geräte</span><b class="small" style="text-align:right">${equipLabel(p)}</b></div>
           <div class="stat"><span>Beschwerden</span><b>${p.issues.length ? p.issues.map((i) => ISSUES[i]).join(', ') : 'keine'}</b></div>
+          <button class="btn ghost" data-act="equip" style="margin-top:8px">Material ändern</button>
         </div>
         <div class="card stack"><h3>Anpassung durch dein Feedback</h3>
           ${ad.length ? `<ul class="tips">${ad.map((x) => `<li>${x}</li>`).join('')}</ul><button class="btn ghost" data-act="unadapt">Anpassung zurücksetzen</button>` : '<p class="small muted">Noch keine. Bewerte nach dem Workout mit „zu leicht“ oder „zu schwer“, dann passt HomeForm Takt, Gewichte und Übungen an.</p>'}</div>
@@ -910,10 +991,11 @@ const TABS = {
           <button class="btn ghost" data-act="redo">Plan neu einrichten</button>
           <button class="btn danger" data-act="reset">Alle Daten löschen</button>
         </div>
-        <p class="small muted" style="text-align:center">HomeForm · Version 1, Phase 4</p>
+        <p class="small muted" style="text-align:center">HomeForm · Version 1.1</p>
       </div>`,
     {
       retest: startRetest,
+      equip: showEquipEdit,
       sound: () => Sound.done(),
       history: showHistory,
       allow: (x) => { p.excluded = p.excluded.filter((y) => y !== x); save(); TABS.profile(); },
@@ -930,6 +1012,25 @@ const TABS = {
     }, { tab: 'profile' });
   },
 };
+
+// ---------- Material ändern (Profil) ----------
+function showEquipEdit() {
+  const p = S.profile;
+  const E = JSON.parse(JSON.stringify({ db: p.db, bar: !!p.bar, bands: !!p.bands, box: !!p.box }));
+  const draw = (keep = true) => render(`
+    <div class="obhead"><button class="back" data-act="back" aria-label="Zurück">‹</button><span class="muted small">Profil</span></div>
+    <div class="stack-lg">
+      <div class="stack"><h2>Dein Material</h2><p class="muted small">Ändere es, wann immer sich etwas ändert. Das nächste Workout wird danach passend neu geplant.</p></div>
+      ${equipBody(E)}
+    </div>
+    ${footer('Speichern')}`,
+  {
+    ...equipActions(E, () => draw()),
+    back: () => TABS.profile(),
+    next: () => { Object.assign(p, E); S.current = null; save(); TABS.profile(); },
+  }, { keepScroll: keep });
+  draw(false);
+}
 
 // ---------- Tage sperren (Joker) ----------
 function showBlock(from = today(), to = from) {
@@ -1023,7 +1124,7 @@ function showExercise(id) {
     <div class="stack-lg">
       <div class="row spread"><h2>${e.name}</h2><button class="back" data-act="close" aria-label="Schließen">✕</button></div>
       <div>${figRot(e.id)}</div>
-      <div class="chips"><span class="tag acc">${EQUIP_LABEL[e.equip]}</span><span class="tag">${lvl}</span>${e.phases.map((p) => `<span class="tag">${PHASE_LABEL[p]}</span>`).join('')}</div>
+      <div class="chips"><span class="tag acc">${EQUIP_LABEL[e.equip]}</span>${e.needs === 'box' ? '<span class="tag acc">Kiste als Bank</span>' : ''}${e.gear ? `<span class="tag">${e.gear}</span>` : ''}${e.loud ? '<span class="tag">mit Sprüngen</span>' : ''}<span class="tag">${lvl}</span>${e.phases.map((p) => `<span class="tag">${PHASE_LABEL[p]}</span>`).join('')}</div>
       <p class="muted">${e.muscles.join(' · ')}${e.sides ? ' · beide Seiten' : ''}</p>
       ${e.griff ? `<div class="note"><b>Griff:</b> ${e.griff}</div>` : ''}
       <div class="card"><h3 style="margin-bottom:10px">So geht’s</h3><ul class="tips">${e.tips.map((t) => `<li>${t}</li>`).join('')}</ul></div>

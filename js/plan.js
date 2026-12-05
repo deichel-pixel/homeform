@@ -7,18 +7,22 @@ export const MINUTES = { 20: [3, 14, 3], 30: [4, 22, 4], 45: [5, 35, 5], 60: [6,
 
 export const effDays = (p) => Math.max(1, Math.min(p.days, 7 - p.blocked.length));
 
+// Wochenplan: bis 3 Tage Ganzkörper, ab 4 Tagen zusätzlich ein Fullbody- und ein Cardio-Tag
 export function splitFor(n) {
   return {
     1: ['Ganzkörper'],
     2: ['Ganzkörper A', 'Ganzkörper B'],
     3: ['Ganzkörper A', 'Ganzkörper B', 'Ganzkörper C'],
-    4: ['Oberkörper A', 'Unterkörper A', 'Oberkörper B', 'Unterkörper B'],
-    5: ['Oberkörper', 'Unterkörper', 'Push', 'Pull', 'Beine'],
-    6: ['Push A', 'Pull A', 'Beine A', 'Push B', 'Pull B', 'Beine B'],
+    4: ['Oberkörper', 'Unterkörper', 'Cardio', 'Fullbody'],
+    5: ['Push', 'Pull', 'Beine', 'Cardio', 'Fullbody'],
+    6: ['Push', 'Pull', 'Beine', 'Cardio', 'Oberkörper', 'Fullbody'],
   }[n];
 }
 export function splitName(n) {
-  return n <= 3 ? 'Ganzkörper' : n === 4 ? 'Ober-/Unterkörper' : n === 5 ? 'Ober-/Unterkörper + Push/Pull/Beine' : 'Push/Pull/Beine, 2× pro Woche';
+  if (n <= 3) return 'Ganzkörper';
+  if (n === 4) return 'Ober-/Unterkörper + Cardio + Fullbody';
+  if (n === 5) return 'Push/Pull/Beine + Cardio + Fullbody';
+  return 'Push/Pull/Beine + Cardio + Fullbody, zusätzlich Oberkörper';
 }
 
 // Reihenfolge der Übungs-Kategorien pro Trainingstag (abwechselnd, damit sich Muskeln erholen)
@@ -29,11 +33,16 @@ const TEMPLATES = {
   push: ['push', 'core', 'push', 'cardio', 'push', 'core', 'push', 'cardio', 'core', 'push'],
   pull: ['pull', 'core', 'pull', 'cardio', 'pull', 'core', 'pull', 'cardio', 'core', 'pull'],
   legs: ['legs', 'legs', 'core', 'legs', 'cardio', 'legs', 'core', 'legs', 'cardio', 'core'],
+  cardio: Array(10).fill('cardio'),
 };
-export const FOCUS_LABEL = { full: 'Ganzkörper', upper: 'Oberkörper', lower: 'Unterkörper', push: 'Drücken: Brust, Schultern, Trizeps', pull: 'Ziehen: Rücken, Bizeps', legs: 'Beine und Po' };
+export const FOCUS_LABEL = {
+  full: 'Ganzkörper', upper: 'Oberkörper', lower: 'Unterkörper', push: 'Drücken: Brust, Schultern, Trizeps',
+  pull: 'Ziehen: Rücken, Bizeps, Unterarme', legs: 'Beine und Po', cardio: 'Cardio: Ausdauer, möglichst leise',
+};
 
 export function focusOf(name) {
-  if (/Ganz/.test(name)) return 'full';
+  if (/Ganz|Full/.test(name)) return 'full';
+  if (/Cardio/.test(name)) return 'cardio';
   if (/Ober/.test(name)) return 'upper';
   if (/Unter/.test(name)) return 'lower';
   if (/Push/.test(name)) return 'push';
@@ -42,10 +51,13 @@ export function focusOf(name) {
 }
 
 function slotsFor(focus, goal, n) {
-  let s = TEMPLATES[focus].slice(0, n);
-  const main = TEMPLATES[focus][0];
-  if (goal === 'lose') s = s.map((c, i) => (i % 3 === 2 && c !== 'cardio' ? 'cardio' : c));
-  if (goal === 'muscle') s = s.map((c) => (c === 'cardio' ? main : c));
+  const T = TEMPLATES[focus];
+  let s = Array.from({ length: n }, (_, i) => T[i % T.length]);
+  const main = T[0];
+  if (focus !== 'cardio') {
+    if (goal === 'lose') s = s.map((c, i) => (i % 3 === 2 && c !== 'cardio' ? 'cardio' : c));
+    if (goal === 'muscle') s = s.map((c) => (c === 'cardio' ? main : c));
+  }
   return s;
 }
 
@@ -61,15 +73,78 @@ function rng(seed) {
   };
 }
 
+// =====================================================================
+// Material
+// =====================================================================
+// p.db.items: [{ type: 'fixed', kg, count }, { type: 'adj', count, handle, plates: [{ kg, count }] }]
+// p.bar, p.bands, p.box (Kiste als Bank)
+export const dbItems = (p) => p?.db?.items || [];
+const r2 = (x) => Math.round(x * 100) / 100;
+const kgs = (n) => String(r2(n)).replace('.', ',');
+
+// Altes Format (mode/fixed/max) in die Hantel-Liste umwandeln
+export function migrateProfile(p) {
+  if (!p) return p;
+  if (!p.db || !Array.isArray(p.db.items)) {
+    const old = p.db || { mode: 'none' };
+    const items = [];
+    if (old.mode === 'fixed') for (const kg of old.fixed || []) items.push({ type: 'fixed', kg, count: 2 });
+    if (old.mode === 'adjustable') {
+      const per = Math.max(1, Math.ceil(((old.max || 20) - 2) / 5));
+      items.push({ type: 'adj', count: 2, handle: 2, plates: [{ kg: 2.5, count: per * 4 }] });
+    }
+    p.db = { items };
+  }
+  if (p.box === undefined) p.box = false;
+  return p;
+}
+
+// Mögliche Gewichte einer verstellbaren Hantel, wenn n Hanteln gleich beladen werden.
+// Pro Seite gleich viele Platten. Ergebnis: Map kg → Platten pro Seite (schwerste zuerst)
+export function adjWeights(it, n = 1) {
+  const res = new Map();
+  const pl = (it.plates || []).filter((x) => x.kg > 0 && x.count > 0).sort((a, b) => b.kg - a.kg);
+  const rec = (i, sum, used) => {
+    if (i === pl.length) {
+      const kg = r2((it.handle || 0) + 2 * sum);
+      const prev = res.get(kg);
+      if (!prev || used.length < prev.length) res.set(kg, used);
+      return;
+    }
+    const max = Math.min(8, Math.floor(pl[i].count / (2 * n)));
+    for (let k = 0; k <= max; k++) rec(i + 1, sum + k * pl[i].kg, [...used, ...Array(k).fill(pl[i].kg)]);
+  };
+  rec(0, 0, []);
+  return new Map([...res].sort((a, b) => a[0] - b[0]));
+}
+export const loadText = (load) => (load && load.length ? 'pro Seite ' + load.map(kgs).join(' + ') : 'nur der Griff');
+
+export function itemLabel(it) {
+  if (it.type === 'fixed') return `${it.count}× fest ${kgs(it.kg)} kg`;
+  const one = [...adjWeights(it, 1).keys()];
+  return `${it.count}× verstellbar ${one.length ? kgs(one[0]) + '–' + kgs(one[one.length - 1]) : kgs(it.handle || 0)} kg`;
+}
+
+export const dbNeed = (e) => e.dbN || (e.db === 'one' ? 1 : 2);
+const BENCH_OF = { floorPress: 'benchPress', floorFly: 'benchFly', skullCrusher: 'benchSkullCrusher', dbPullover: 'benchPullover' };
+
 export function available(p, diff = 0) {
+  const items = dbItems(p);
   const eq = new Set(['none']);
-  if (p.db.mode !== 'none') eq.add('db');
+  if (items.length) eq.add('db');
   if (p.bar) eq.add('bar');
   if (p.bands) eq.add('band');
+  const pair = items.some((it) => it.count >= 2);
   // Anfänger ≤1, Mittel ≤2, Fortgeschritten ≤3; Feedback verschiebt die Grenze um eine Stufe
   const maxLvl = Math.max(1, p.level + 1 + (p.level === 2 ? 1 : 0) + diff);
   const out = p.excluded || [];
-  return EXERCISES.filter((e) => eq.has(e.equip) && e.level <= maxLvl && !e.stress.some((s) => p.issues.includes(s)) && !out.includes(e.id));
+  const list = EXERCISES.filter((e) => eq.has(e.equip)
+    && (!e.needs || (e.needs === 'box' && p.box))
+    && !(e.equip === 'db' && !pair && dbNeed(e) === 2)
+    && e.level <= maxLvl && !e.stress.some((s) => p.issues.includes(s)) && !out.includes(e.id));
+  // Mit Kiste werden Bodenübungen zur Bank-Variante
+  const ids = new Set(list.map((e) => e.id));
+  return list.filter((e) => !(BENCH_OF[e.id] && ids.has(BENCH_OF[e.id])));
 }
 
 function pick(cands, used, p, rand, diff = 0) {
@@ -77,13 +152,14 @@ function pick(cands, used, p, rand, diff = 0) {
   const target = p.level + 1 + diff;
   const scored = cands.map((e) => ({
     e,
-    s: (used.has(e.id) ? 10 : 0) + Math.abs(e.level - target) * 1.5 + rand() * 2,
+    // Sprünge (laut) seltener nehmen
+    s: (used.has(e.id) ? 10 : 0) + Math.abs(e.level - target) * 1.5 + (e.loud ? 1.6 : 0) + rand() * 2,
   }));
   scored.sort((a, b) => a.s - b.s);
   return scored[0].e;
 }
 
-// Empfohlenes Hantelgewicht (kg pro Hantel)
+// Empfohlenes Hantelgewicht (kg pro Hantel) für Anfänger / Mittel / Fortgeschritten
 const DB_TARGET = {
   dbCurl: [5, 8, 10], hammerCurl: [5, 8, 10], dbPress: [5, 8, 12], dbRow: [6, 10, 14],
   floorPress: [6, 10, 14], floorFly: [4, 6, 8], lateralRaise: [2, 4, 6], frontRaise: [2, 4, 6],
@@ -91,15 +167,115 @@ const DB_TARGET = {
   dbLunge: [5, 8, 12], reverseFly: [2, 4, 6],
   arnoldPress: [4, 7, 10], dbThruster: [5, 8, 12], renegadeRow: [4, 6, 10], dbPullover: [5, 8, 12],
   dbSwing: [8, 12, 16], dbWoodchop: [4, 6, 8],
+  wristCurl: [3, 5, 7], reverseWristCurl: [2, 3, 5], zottmanCurl: [4, 6, 8], farmersWalk: [8, 12, 16],
+  oneArmOverheadTricep: [3, 5, 7], skullCrusher: [3, 5, 7],
+  benchPress: [6, 10, 14], benchFly: [4, 6, 8], benchSkullCrusher: [3, 5, 7], benchPullover: [5, 8, 12],
+  oneArmRowBench: [6, 10, 14], boxStepUp: [4, 6, 10],
 };
-export function suggestWeight(p, id, adj = 0) {
-  const base = DB_TARGET[id];
-  if (!base || p.db.mode === 'none') return null;
-  let t = base[p.level] + (p.goal === 'muscle' ? 2 : 0) + adj;
-  if (p.db.mode === 'adjustable') return Math.max(1, Math.min(p.db.max, Math.round(t / 2.5) * 2.5));
-  const have = [...p.db.fixed].sort((a, b) => a - b);
-  const fit = have.filter((w) => w <= t);
-  return fit.length ? fit[fit.length - 1] : have[0];
+const targetKg = (p, id, adj = 0) => Math.max(1, DB_TARGET[id][p.level] + (p.goal === 'muscle' ? 2 : 0) + adj);
+
+// Hanteln für ein Workout zuteilen.
+// Feste Hanteln wie vorhanden; jede verstellbare Hantel bleibt das ganze Workout auf EINEM Gewicht,
+// gewählt so, dass vor allem die schweren Übungen passen (Abweichung wird mit dem Zielgewicht gewichtet).
+// keep: Gewichte der verstellbaren Hanteln beibehalten (Tausch während des Workouts)
+export function allocate(p, main, A = {}, keep = null) {
+  const adjA = A.w || {};
+  const items = dbItems(p);
+  const out = { weights: {}, dbUse: {}, adjSet: [] };
+  const need = main.filter((id) => DB_TARGET[id] && byId(id).equip === 'db')
+    .map((id) => ({ id, t: targetKg(p, id, adjA[id] || 0), n: dbNeed(byId(id)) }));
+  if (!need.length || !items.length) return out;
+  const fixedOpts = items.map((it, i) => ({ it, i })).filter((x) => x.it.type === 'fixed')
+    .map(({ it, i }) => ({ kg: it.kg, n: it.count, src: 'fixed', i }));
+  const costOf = (o, x) => (o.kg <= x.t ? x.t - o.kg : (o.kg - x.t) * 1.6);
+  const assign = (opts) => {
+    let total = 0;
+    const res = {};
+    for (const x of need) {
+      let c = opts.filter((o) => o.n >= x.n);
+      if (!c.length) c = opts;
+      let best = null, bc = Infinity;
+      for (const o of c) { const k = costOf(o, x); if (k < bc) { bc = k; best = o; } }
+      res[x.id] = best;
+      total += (best ? bc : 50) * x.t;
+    }
+    return { res, total };
+  };
+  const chosen = [];
+  items.forEach((it, i) => {
+    if (it.type !== 'adj') return;
+    const pairs = it.count >= 2 ? adjWeights(it, 2) : new Map();
+    const list = [...pairs].map(([kg, load]) => ({ kg, n: it.count, src: 'adj', i, load }));
+    for (const [kg, load] of adjWeights(it, 1)) if (!pairs.has(kg)) list.push({ kg, n: 1, src: 'adj', i, load });
+    if (!list.length) return;
+    const kept = keep && keep.find((k) => k.i === i);
+    let best = list[0];
+    if (kept) best = list.reduce((b, o) => (Math.abs(o.kg - kept.kg) < Math.abs(b.kg - kept.kg) ? o : b));
+    else {
+      let bt = Infinity;
+      for (const o of list) { const { total } = assign([...fixedOpts, ...chosen, o]); if (total < bt - 1e-9) { bt = total; best = o; } }
+    }
+    chosen.push(best);
+  });
+  const { res } = assign([...fixedOpts, ...chosen]);
+  for (const x of need) {
+    const o = res[x.id];
+    if (!o) continue;
+    out.weights[x.id] = o.kg;
+    out.dbUse[x.id] = { kg: o.kg, n: x.n, src: o.src, i: o.i };
+  }
+  out.adjSet = chosen.filter((o) => Object.values(out.dbUse).some((u) => u.src === 'adj' && u.i === o.i))
+    .map((o) => ({ i: o.i, kg: o.kg, load: o.load }));
+  return out;
+}
+
+// „schwere: verstellbare 12 kg“ / „leichte: 3-kg-Paar“
+export function dbText(w, id) {
+  const u = w.dbUse && w.dbUse[id];
+  if (!u) return w.weights && w.weights[id] ? `2 × ${kgs(w.weights[id])} kg` : '';
+  const base = u.src === 'adj'
+    ? (u.n === 2 ? `2 verstellbare à ${kgs(u.kg)} kg` : `verstellbare ${kgs(u.kg)} kg`)
+    : (u.n === 2 ? `${kgs(u.kg)}-kg-Paar` : `eine ${kgs(u.kg)}-kg-Hantel`);
+  const all = [...new Set(Object.values(w.dbUse).map((x) => x.kg))].sort((a, b) => a - b);
+  if (all.length < 2) return base;
+  const role = u.kg === all[all.length - 1] ? 'schwere' : u.kg === all[0] ? 'leichte' : 'mittlere';
+  return `${role}: ${base}`;
+}
+
+// Was heute trainiert wird (häufigste Muskeln im Hauptteil)
+export function trainedMuscles(w, max = 5) {
+  const c = new Map();
+  w.main.forEach((id) => byId(id).muscles.forEach((m, k) => c.set(m, (c.get(m) || 0) + (k === 0 ? 2 : 1))));
+  return [...c].sort((a, b) => b[1] - a[1]).slice(0, max).map(([m]) => m);
+}
+
+// Material für das Workout
+export function materials(p, w) {
+  const out = [];
+  const items = dbItems(p);
+  const sets = new Map();
+  for (const u of Object.values(w.dbUse || {})) {
+    const k = u.src + u.i;
+    const s = sets.get(k) || { ...u, pair: false };
+    if (u.n === 2) s.pair = true;
+    sets.set(k, s);
+  }
+  const list = [...sets.values()].sort((a, b) => b.kg - a.kg);
+  const roles = [...new Set(list.map((x) => x.kg))].sort((a, b) => a - b);
+  for (const s of list) {
+    const role = roles.length < 2 ? '' : s.kg === roles[roles.length - 1] ? ' (schwere)' : s.kg === roles[0] ? ' (leichte)' : ' (mittlere)';
+    if (s.src === 'adj') {
+      const a = (w.adjSet || []).find((x) => x.i === s.i);
+      const n = s.pair && (items[s.i]?.count || 1) >= 2 ? '2 verstellbare Hanteln' : 'Verstellbare Hantel';
+      out.push(`${n}${role} auf ${kgs(s.kg)} kg: ${loadText(a && a.load)}`);
+    } else out.push(`${s.pair ? kgs(s.kg) + '-kg-Paar' : 'Eine ' + kgs(s.kg) + '-kg-Hantel'}${role}`);
+  }
+  const all = [...w.main, ...w.warmup.map((x) => x.id), ...w.cooldown.map((x) => x.id)].map(byId);
+  if (all.some((e) => e.equip === 'bar')) out.push('Klimmzugstange');
+  if (all.some((e) => e.equip === 'band')) out.push('Widerstandsband');
+  if (all.some((e) => e.needs === 'box')) out.push('Kiste als Bank');
+  for (const g of new Set(all.map((e) => e.gear).filter(Boolean))) out.push(g);
+  return out;
 }
 
 export function alternatives(p, w, id) {
@@ -117,14 +293,14 @@ export function bestAlternative(p, w, id) {
   const ex = byId(id);
   const target = p.level + 1 + (w.diff || 0);
   const score = (e) => (e.cats[0] === ex.cats[0] ? 0 : 2) + Math.abs(e.level - target) * 0.8
-    - e.muscles.filter((m) => ex.muscles.includes(m)).length * 0.6 + (e.equip === ex.equip ? 0 : 0.3);
+    - e.muscles.filter((m) => ex.muscles.includes(m)).length * 0.6 + (e.equip === ex.equip ? 0 : 0.3) + (e.loud ? 0.5 : 0);
   const alts = alternatives(p, w, id);
   alts.sort((a, b) => score(a) - score(b));
   return alts[0] || null;
 }
 
 export function buildWorkout(p, idx, A = {}) {
-  const vol = A.vol || 0, diff = A.diff || 0, adj = A.w || {};
+  const vol = A.vol || 0, diff = A.diff || 0;
   const eff = effDays(p);
   const seq = splitFor(eff);
   const name = seq[idx % seq.length];
@@ -134,27 +310,36 @@ export function buildWorkout(p, idx, A = {}) {
   const rest = Math.max(10, r5(TAKT[p.level][1] * (1 - 0.1 * vol)));
   const [wMin, mMin, cMin] = MINUTES[p.minutes];
   const beginnerLong = p.level === 0 && p.minutes >= 45;
-  const n = p.minutes <= 30 ? 6 : 8;
+  const base = p.minutes <= 30 ? 6 : 8;
   const roundRest = beginnerLong ? 120 : 60;
   const mainMin = beginnerLong ? mMin - 4 : mMin;
   const rand = rng(idx * 7919 + 17);
   const avail = available(p, diff);
   const mainPool = avail.filter((e) => e.cats.length);
 
+  // Format zuerst: es bestimmt, wie viele Übungen es werden
+  const format = FORMAT_ORDER[idx % FORMAT_ORDER.length];
+  const size = makeBlocks(format, base, mainMin * 60, p.level, work, rest, roundRest).n;
+
   // Keine Wiederholungen: erst unbenutzte Übungen der Kategorie, dann ähnliche, dann notfalls doppelt.
   // Leichte/schwere Variante derselben Übung (z. B. Knie-Liegestütz/Liegestütz) zählen als eine.
   const used = new Set();
   const main = [];
   const fresh = (list) => list.filter((x) => !used.has(x.id));
-  const fallback = { push: ['core', 'pull'], pull: ['core', 'push'], legs: ['core', 'cardio'], core: ['cardio', 'legs'], cardio: ['core', 'legs'] };
-  for (const cat of slotsFor(focus, p.goal, n)) {
-    const inCat = (c) => mainPool.filter((x) => x.cats.includes(c));
-    const e = pick(fresh(inCat(cat)), used, p, rand, diff)
-      || pick(fresh(inCat(fallback[cat][0])), used, p, rand, diff)
-      || pick(fresh(inCat(fallback[cat][1])), used, p, rand, diff)
-      || pick(fresh(mainPool), used, p, rand, diff)
-      || pick(inCat(cat), used, p, rand, diff)
-      || pick(mainPool, used, p, rand, diff);
+  const inCat = (c) => mainPool.filter((x) => x.cats.includes(c));
+  const fallback = { push: ['core', 'pull'], pull: ['core', 'push'], legs: ['core', 'cardio'], core: ['cardio', 'legs'], cardio: ['core', 'legs'], fore: ['pull', 'core'] };
+  const slots = slotsFor(focus, p.goal, size);
+  // Eine Unterarm-Übung an Pull- und Oberkörper-Tagen (wenn Hanteln oder Stange da sind)
+  if ((focus === 'pull' || focus === 'upper') && inCat('fore').length) slots[slots.length - 1] = 'fore';
+  for (const cat of slots) {
+    const e = focus === 'cardio'
+      ? pick(fresh(inCat('cardio')), used, p, rand, diff) || pick(inCat('cardio'), used, p, rand, diff)
+      : pick(fresh(inCat(cat)), used, p, rand, diff)
+        || pick(fresh(inCat(fallback[cat][0])), used, p, rand, diff)
+        || pick(fresh(inCat(fallback[cat][1])), used, p, rand, diff)
+        || pick(fresh(mainPool), used, p, rand, diff)
+        || pick(inCat(cat), used, p, rand, diff)
+        || pick(mainPool, used, p, rand, diff);
     if (!e) continue;
     used.add(e.id);
     if (e.easier) used.add(e.easier);
@@ -164,47 +349,58 @@ export function buildWorkout(p, idx, A = {}) {
 
   // Aufwärmen: 30 s je Übung, ohne Pause
   const warmPool = avail.filter((e) => e.phases.includes('warmup'));
-  const warmOrder = ['armCircles', 'jumpingJack', 'hipCircles', 'squat', 'torsoTwist', 'highKnees', 'shadowBoxing', 'buttKicks', 'birdDog', 'inchworm', 'deadBug', 'gluteBridge', 'fireHydrant', 'bandPullApart', 'calfRaise'].filter((id) => warmPool.some((e) => e.id === id));
+  const warmOrder = ['armCircles', 'stepJacks', 'jumpingJack', 'hipCircles', 'squat', 'torsoTwist', 'crossKneeRaise', 'highKnees', 'shadowBoxing', 'buttKicks', 'birdDog', 'inchworm', 'deadBug', 'gluteBridge', 'fireHydrant', 'bandPullApart', 'calfRaise'].filter((id) => warmPool.some((e) => e.id === id));
   const warmup = [];
   // Jedes Workout eine andere Auswahl, aber immer in der Reihenfolge der Liste (erst Stehen, dann Boden)
   const wi = [];
   for (let i = 0; i < Math.round((wMin * 60) / 30); i++) wi.push((i + idx * 3) % warmOrder.length);
   wi.sort((a, b) => a - b).forEach((k) => warmup.push({ id: warmOrder[k], secs: 30 }));
 
-  // Dehnen: 40 s je Übung (beidseitige 60 s mit Seitenwechsel)
+  // Dehnen: 40 s je Übung (beidseitige 60 s mit Seitenwechsel), immer mit Trizeps-Dehnung
   const coolPool = ['forwardFold', 'quadStretch', 'childPose', 'cobra', 'chestStretch', 'tricepStretch', 'hipFlexorStretch', 'shoulderStretch', 'seatedHamstring', 'lyingTwist'].filter((id) => avail.some((e) => e.id === id));
   const coolIds = coolPool.length ? coolPool : ['forwardFold'];
-  const cooldown = [];
-  let left = (cMin + (beginnerLong ? 4 : 0)) * 60;
-  for (let i = 0; left > 15; i++) {
+  const coolTotal = (cMin + (beginnerLong ? 4 : 0)) * 60;
+  const full = (id) => (byId(id).sides ? 60 : 40);
+  const hasT = coolPool.includes('tricepStretch');
+  const cool = [];
+  let left = coolTotal - (hasT ? full('tricepStretch') : 0);
+  for (let i = 0; left > 15 && i < coolIds.length; i++) {
     const id = coolIds[(i + idx * 2) % coolIds.length];
-    const secs = byId(id).sides ? 60 : 40;
-    cooldown.push({ id, secs: Math.min(secs, left) });
-    left -= secs;
+    if (id === 'tricepStretch') continue;
+    cool.push(id);
+    left -= full(id);
   }
+  if (hasT) cool.splice(Math.min(2, cool.length), 0, 'tricepStretch');
+  const cooldown = cool.map((id) => ({ id, secs: full(id) }));
+  // Überhang beim letzten Nicht-Trizeps-Eintrag kürzen (Trizeps behält die volle Zeit)
+  const over = cooldown.reduce((a, x) => a + x.secs, 0) - coolTotal;
+  const lastO = [...cooldown].reverse().find((x) => x.id !== 'tricepStretch');
+  if (over > 0 && lastO) lastO.secs = Math.max(20, lastO.secs - over);
 
-  const weights = {};
-  for (const id of main) { const kg = suggestWeight(p, id, adj[id] || 0); if (kg) weights[id] = kg; }
-  const format = FORMAT_ORDER[idx % FORMAT_ORDER.length];
-  const { blocks, blockRest } = makeBlocks(format, main.length, mainMin * 60, p.level, work, rest, roundRest);
-  return { idx, name, focus, diff, vol, format, work, rest, roundRest, blockRest, blocks, main, warmup, cooldown, weights };
+  const { blocks, blockRest, half } = makeBlocks(format, base, mainMin * 60, p.level, work, rest, roundRest, main.length);
+  const db = allocate(p, main, A);
+  return { v: 2, idx, name, focus, diff, vol, format, work, rest, roundRest, blockRest, half, blocks, main, warmup, cooldown, ...db };
 }
 
-// ---- Workout-Formate ----
-// Zirkel:   alle Übungen nacheinander, dann die nächste Runde
-// Sätze:    Blöcke aus 2–3 Übungen, jeder Block mehrere Sätze, dann der nächste Block
-// Pyramide: gleiche Übungen, Arbeitszeit pro Runde 20 → 30 → 40 → 30 → 20 s (Zeit-Pyramide)
-export const FORMAT_LABEL = { circuit: 'Zirkel', sets: 'Sätze', pyramid: 'Pyramide' };
+// =====================================================================
+// Workout-Formate (alle mit 1 Minute Pause zur Halbzeit)
+// =====================================================================
+// Sätze geteilt: Blöcke à 3 (2–4) Übungen, je 2 Sätze; nach der Halbzeit alle Blöcke noch einmal mit 2 Sätzen
+// Viele Blöcke:  mehr verschiedene Übungen, Blöcke à 3, je 2 Sätze
+// Vor & zurück:  jede Übung einmal, nach der Halbzeit dieselben rückwärts
+// Zirkel:        alle Übungen nacheinander, dann die nächste Runde
+// Zeit-Pyramide: gleiche Übungen, Arbeitszeit pro Runde 20 → 30 → 40 → 30 → 20 s
+export const FORMAT_LABEL = { split: 'Sätze geteilt', many: 'Viele Blöcke', mirror: 'Vor & zurück', circuit: 'Zirkel', pyramid: 'Zeit-Pyramide', sets: 'Sätze' };
 export const FORMAT_INFO = {
+  split: 'Meist 3 Übungen im Wechsel, 2 Sätze, dann der nächste Block. Nach der Halbzeit kommen alle Blöcke noch einmal mit 2 Sätzen.',
+  many: 'Viele verschiedene Übungen, meist 3 im Wechsel, 2 Sätze pro Block, dann der nächste Block.',
+  mirror: 'Jede Übung einmal hintereinander. Nach der Halbzeit dieselben Übungen in umgekehrter Reihenfolge.',
   circuit: 'Alle Übungen nacheinander, danach die nächste Runde.',
-  sets: 'Je 2–3 Übungen im Wechsel, mehrere Sätze hintereinander, dann der nächste Block.',
   pyramid: 'Gleiche Übungen in jeder Runde, die Arbeitszeit steigt und fällt wieder.',
 };
-const FORMAT_ORDER = ['sets', 'circuit', 'sets', 'pyramid'];
+const FORMAT_ORDER = ['split', 'circuit', 'many', 'mirror', 'pyramid'];
 const PEAKS = [[20, 30, 20], [20, 30, 40, 30, 20], [20, 30, 40, 50, 40, 30, 20]];
-
-const blockSecs = (b) => b.works.reduce((a, wk, s) => a + b.idx.length * wk + (b.idx.length - 1) * b.rest + (s < b.works.length - 1 ? b.setRest : 0), 0);
-export const mainSecs = (w) => w.blocks.reduce((a, b) => a + blockSecs(b), 0) + (w.blocks.length - 1) * w.blockRest;
+export const HALF_SECS = 60;
 
 function chunks(n, size) {
   const out = [];
@@ -213,37 +409,90 @@ function chunks(n, size) {
   return out;
 }
 
-function makeBlocks(format, n, target, level, work, rest, roundRest) {
-  const all = [...Array(n).keys()];
+const setLabel = (w, b, s) => (w.format === 'circuit' ? `Runde ${s + 1} geschafft`
+  : w.format === 'pyramid' ? `Nächste Stufe: ${b.works[s + 1]} s`
+    : w.format === 'mirror' ? `Durchgang ${s + 1} geschafft`
+      : `Satz ${s + 1} von ${b.works.length} geschafft`);
+const blockNo = (w, bi) => (w.format === 'split' ? (bi % (w.blocks.length / 2)) + 1 : bi + 1);
+
+// Schritte des Hauptteils (auch für Kandidaten ohne Übungs-IDs, dann stehen Indizes drin)
+function mainSteps(w) {
+  const steps = [];
+  const B = w.blocks;
+  const idAt = (bi, j) => (w.main ? w.main[B[bi].idx[j]] : B[bi].idx[j]);
+  B.forEach((b, bi) => b.works.forEach((wk, s) => b.idx.forEach((mi, j) => {
+    steps.push({ kind: 'work', phase: 'main', id: idAt(bi, j), secs: wk, block: bi, set: s, j });
+    if (j < b.idx.length - 1) { steps.push({ kind: 'rest', phase: 'main', secs: b.rest, next: idAt(bi, j + 1) }); return; }
+    const lastS = s === b.works.length - 1;
+    if (lastS && bi === B.length - 1) return;
+    const next = lastS ? idAt(bi + 1, 0) : idAt(bi, 0);
+    const secs = lastS ? w.blockRest : b.setRest;
+    if (w.half && w.half.block === bi && w.half.set === s) {
+      steps.push({ kind: 'rest', phase: 'main', secs: Math.max(HALF_SECS, secs), next, label: 'Halbzeit! 1 Minute Pause', half: true });
+      return;
+    }
+    const label = !lastS ? setLabel(w, b, s)
+      : w.format === 'pyramid' ? 'Pyramide geschafft' : w.format === 'mirror' ? 'Hinweg geschafft' : `Block ${blockNo(w, bi)} geschafft`;
+    steps.push({ kind: 'rest', phase: 'main', secs, next, label });
+  })));
+  return steps;
+}
+export const mainSecs = (w) => mainSteps(w).reduce((a, s) => a + s.secs, 0);
+
+// Kandidaten bauen und den nehmen, der am besten zur Zielzeit passt.
+// fixN: Anzahl Übungen steht schon fest (zweiter Aufruf mit der tatsächlichen Übungszahl)
+function makeBlocks(format, base, target, level, work, rest, roundRest, fixN = null) {
+  const setRest = level === 0 ? 45 : 30;
   const cands = [];
+  const ns = (list) => (fixN ? [fixN] : list);
+  const add = (c, n, extra = 0) => cands.push({ ...c, format, n, extra });
   if (format === 'circuit') {
-    for (let r = 2; r <= 8; r++) cands.push({ blocks: [{ idx: all, works: Array(r).fill(work), rest, setRest: roundRest }], blockRest: 0 });
-  } else if (format === 'sets') {
-    const groups = chunks(n, 3);
-    const setRest = level === 0 ? 45 : 30;
-    for (let s = 2; s <= 6; s++) cands.push({ blocks: groups.map((idx) => ({ idx, works: Array(s).fill(work), rest, setRest })), blockRest: roundRest });
+    for (const n of ns([base])) {
+      const all = [...Array(n).keys()];
+      for (let r = 2; r <= 8; r++) add({ blocks: [{ idx: all, works: Array(r).fill(work), rest, setRest: roundRest }], blockRest: 0, half: { block: 0, set: Math.round(r / 2) - 1 } }, n);
+    }
+  } else if (format === 'split' || format === 'many') {
+    for (const n of ns(format === 'split' ? [3, 4, 5, 6, 7, 8, 9, 10, 11, 12] : [6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18])) {
+      const groups = chunks(n, 3);
+      const mk = (idx, part) => ({ idx, works: [work, work], rest, setRest, part });
+      if (format === 'split') {
+        const blocks = [...groups.map((g) => mk(g, 1)), ...groups.map((g) => mk(g, 2))];
+        add({ blocks, blockRest: roundRest, half: { block: groups.length - 1, set: 1 } }, n);
+      } else {
+        const h = Math.ceil(groups.length / 2);
+        const blocks = groups.map((g, i) => mk(g, i < h ? 1 : 2));
+        add({ blocks, blockRest: roundRest, half: groups.length > 1 ? { block: h - 1, set: 1 } : null }, n);
+      }
+    }
+  } else if (format === 'mirror') {
+    for (const n of ns([5, 6, 7, 8, 9, 10, 11, 12])) for (const pass of [1, 2]) {
+      const all = [...Array(n).keys()];
+      add({ blocks: [{ idx: all, works: Array(pass).fill(work), rest, setRest, part: 1 }, { idx: [...all].reverse(), works: Array(pass).fill(work), rest, setRest, part: 2 }], blockRest: 0, half: { block: 0, set: pass - 1 } }, n, pass === 2 ? 90 : 0);
+    }
   } else {
     const peaks = level === 0 ? PEAKS.slice(0, 2) : PEAKS;
-    const setRest = level === 0 ? 45 : 30;
-    for (const works of peaks) {
-      cands.push({ blocks: [{ idx: all, works, rest, setRest }], blockRest: 0 });
-      cands.push({ blocks: chunks(n, Math.ceil(n / 2)).map((idx) => ({ idx, works, rest, setRest })), blockRest: roundRest });
+    for (const n of ns([base])) for (const works of peaks) {
+      const all = [...Array(n).keys()];
+      add({ blocks: [{ idx: all, works, rest, setRest }], blockRest: 0, half: { block: 0, set: Math.floor(works.length / 2) } }, n);
+      const two = chunks(n, Math.ceil(n / 2));
+      if (two.length > 1) add({ blocks: two.map((idx) => ({ idx, works, rest, setRest })), blockRest: roundRest, half: { block: 0, set: works.length - 1 } }, n);
     }
   }
   let best = cands[0], bd = Infinity;
-  for (const c of cands) { const d = Math.abs(mainSecs(c) - target); if (d < bd) { bd = d; best = c; } }
+  for (const c of cands) { const d = Math.abs(mainSecs(c) - target) + c.extra; if (d < bd) { bd = d; best = c; } }
   return best;
 }
 
-// Kurzbeschreibung des Ablaufs, z. B. „2 Blöcke à 3 Übungen × 3 Sätze“
+// Kurzbeschreibung des Ablaufs, z. B. „2 Blöcke à 3 Übungen × 2 Sätze, nach der Halbzeit nochmal“
 export function describe(w) {
   const b = w.blocks, n = w.main.length;
   if (w.format === 'circuit') return `Zirkel: ${n} Übungen × ${b[0].works.length} Runden`;
-  if (w.format === 'sets') {
-    const sz = [...new Set(b.map((x) => x.idx.length))].sort();
-    return `${b.length} Blöcke ${sz.length > 1 ? 'mit ' + sz.join('–') : 'à ' + sz[0]} Übungen × ${b[0].works.length} Sätze`;
-  }
-  return `Zeit-Pyramide ${b[0].works.join('-')} s${b.length > 1 ? `, ${b.length} Durchgänge` : ''}`;
+  const sz = (list) => { const u = [...new Set(list.map((x) => x.idx.length))].sort(); return u.length > 1 ? `mit ${u[0]}–${u[u.length - 1]}` : `à ${u[0]}`; };
+  if (w.format === 'split') { const G = b.length / 2; return `${G} ${G === 1 ? 'Block' : 'Blöcke'} ${sz(b)} Übungen × 2 Sätze, nach der Halbzeit nochmal`; }
+  if (w.format === 'many') return `${b.length} Blöcke ${sz(b)} Übungen × 2 Sätze`;
+  if (w.format === 'mirror') return `${n} Übungen ${b[0].works.length > 1 ? '2× ' : ''}vorwärts, nach der Halbzeit rückwärts`;
+  if (w.format === 'pyramid') return `Zeit-Pyramide ${b[0].works.join('-')} s${b.length > 1 ? `, ${b.length} Durchgänge` : ''}`;
+  return `${b.length} Blöcke × ${b[0].works.length} Sätze`;
 }
 
 // Überschrift im Player für einen Übungsschritt
@@ -251,32 +500,19 @@ export function stepLabel(w, st) {
   const b = w.blocks[st.block];
   const S = b.works.length, k = b.idx.length;
   if (w.format === 'circuit') return `Runde ${st.set + 1} von ${S} · Übung ${st.j + 1} von ${k}`;
-  if (w.format === 'sets') return `Block ${st.block + 1} von ${w.blocks.length} · Satz ${st.set + 1} von ${S} · Übung ${st.j + 1}/${k}`;
-  return `Pyramide${w.blocks.length > 1 ? ' ' + (st.block + 1) : ''} · Stufe ${st.set + 1} von ${S} · ${st.secs} s`;
+  if (w.format === 'split') return `${b.part}. Hälfte · Block ${blockNo(w, st.block)} von ${w.blocks.length / 2} · Satz ${st.set + 1}/${S} · Übung ${st.j + 1}/${k}`;
+  if (w.format === 'many') return `Block ${st.block + 1} von ${w.blocks.length} · Satz ${st.set + 1}/${S} · Übung ${st.j + 1}/${k}`;
+  if (w.format === 'mirror') return `${st.block === 0 ? 'Hinweg' : 'Rückweg'}${S > 1 ? ` · Durchgang ${st.set + 1}/${S}` : ''} · Übung ${st.j + 1} von ${k}`;
+  if (w.format === 'pyramid') return `Pyramide${w.blocks.length > 1 ? ' ' + (st.block + 1) : ''} · Stufe ${st.set + 1} von ${S} · ${st.secs} s`;
+  return `Block ${st.block + 1} · Satz ${st.set + 1} von ${S}`;
 }
 
 // Ablauf für den Player
 export function timeline(w) {
   const steps = [];
-  const id = (bi, j) => w.main[w.blocks[bi].idx[j]];
   w.warmup.forEach((x) => steps.push({ kind: 'work', phase: 'warmup', id: x.id, secs: x.secs }));
-  steps.push({ kind: 'rest', phase: 'main', secs: 15, next: id(0, 0), label: 'Gleich geht’s los' });
-  w.blocks.forEach((b, bi) => {
-    b.works.forEach((wk, s) => {
-      b.idx.forEach((mi, j) => {
-        steps.push({ kind: 'work', phase: 'main', id: w.main[mi], secs: wk, block: bi, set: s, j });
-        if (j < b.idx.length - 1) steps.push({ kind: 'rest', phase: 'main', secs: b.rest, next: id(bi, j + 1) });
-        else if (s < b.works.length - 1) {
-          const label = w.format === 'circuit' ? `Runde ${s + 1} geschafft`
-            : w.format === 'sets' ? `Satz ${s + 1} von ${b.works.length} geschafft`
-              : `Nächste Stufe: ${b.works[s + 1]} s`;
-          steps.push({ kind: 'rest', phase: 'main', secs: b.setRest, next: id(bi, 0), label });
-        } else if (bi < w.blocks.length - 1) {
-          steps.push({ kind: 'rest', phase: 'main', secs: w.blockRest, next: id(bi + 1, 0), label: w.format === 'pyramid' ? 'Pyramide geschafft' : `Block ${bi + 1} geschafft` });
-        }
-      });
-    });
-  });
+  steps.push({ kind: 'rest', phase: 'main', secs: 15, next: w.main[w.blocks[0].idx[0]], label: 'Gleich geht’s los', intro: true });
+  steps.push(...mainSteps(w));
   steps.push({ kind: 'rest', phase: 'cooldown', secs: 10, next: w.cooldown[0]?.id, label: 'Super! Jetzt dehnen' });
   w.cooldown.forEach((x) => steps.push({ kind: 'work', phase: 'cooldown', id: x.id, secs: x.secs }));
   return steps;

@@ -282,3 +282,14 @@ svg.fig path.fig-diamond { fill: rgba(255,122,26,.25); stroke: #ffb27a; stroke-w
 .handinset .gap { fill: rgba(255,122,26,.35); stroke: var(--accent); stroke-width: 1.5; }
 .figbox.sm .handinset, .excard .handinset { width: 56px; top: 5px; right: 5px; }
 .excard .handinset span { display: none; }
+
+/* Material-Editor */
+.dbitem { background: var(--surface-2); border-radius: 14px; padding: 12px; display: flex; flex-direction: column; gap: 8px; }
+.mini { display: inline-flex; align-items: center; gap: 10px; font-variant-numeric: tabular-nums; }
+.mini b { min-width: 22px; text-align: center; }
+.mini button { width: 34px; height: 34px; border-radius: 50%; border: 0; background: var(--surface); color: var(--text); font-size: 18px; }
+select.sel { background: var(--surface); color: var(--text); border: 1px solid var(--line); border-radius: 10px; padding: 7px 10px; font: inherit; font-size: 15px; }
+.back.sm { width: 32px; height: 32px; font-size: 14px; flex: none; }
+.row > .btn { flex: 1; }
+/* Prozent im Player */
+.pct { min-width: 44px; text-align: right; font-weight: 800; font-size: 14px; font-variant-numeric: tabular-nums; color: var(--accent); }

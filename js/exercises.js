@@ -1,6 +1,7 @@
-// HomeForm – Übungen (23 hier, 57 in exercises2.js, 12 in exercises3.js = 92)
+// HomeForm – Übungen (23 hier, 57 in exercises2.js, 12 in exercises3.js, 22 in exercises4.js = 114)
 import { EXERCISES2, CATS2 } from './exercises2.js';
 import { EXERCISES3, CATS3 } from './exercises3.js';
+import { EXERCISES4, CATS4 } from './exercises4.js';
 // equip: none | db (Kurzhanteln) | bar (Klimmzugstange) | band
 // phases: warmup | main | cooldown
 // stress: Gelenke, die stark belastet werden (für Beschwerden-Filter): knee | back | shoulder | wrist
@@ -286,6 +287,7 @@ export const EXERCISES = [
   },
   ...EXERCISES2,
   ...EXERCISES3,
+  ...EXERCISES4,
 ];
 
 // Kategorien für den Planer: legs | push | pull | core | cardio
@@ -298,8 +300,17 @@ const CATS = {
   armCircles: [], quadStretch: [], forwardFold: [], childPose: [],
   ...CATS2,
   ...CATS3,
+  ...CATS4,
 };
-for (const e of EXERCISES) e.cats = CATS[e.id] || [];
+// Mit Sprüngen (laut für Nachbarn): der Planer nimmt sie seltener
+const LOUD = ['jumpingJack', 'highKnees', 'burpee', 'skaters', 'buttKicks', 'plankJacks', 'jumpSquat'];
+// Was man außer Hanteln, Stange und Band noch braucht (für die Materialkarte)
+const GEAR = { chairDip: 'Stuhl', tableRow: 'stabiler Tisch', wallSit: 'Wand', stepUp: 'Stufe oder Kiste', inclinePushup: 'Stuhl oder Sofa', declinePushup: 'Stuhl oder Sofa', bulgarianSplitSquat: 'Stuhl oder Sofa', tuckLSit: '2 Bücherstapel' };
+for (const e of EXERCISES) {
+  e.cats = CATS[e.id] || [];
+  if (LOUD.includes(e.id)) e.loud = true;
+  if (GEAR[e.id]) e.gear = GEAR[e.id];
+}
 
 const MAP = Object.fromEntries(EXERCISES.map((e) => [e.id, e]));
 export const byId = (id) => MAP[id];
