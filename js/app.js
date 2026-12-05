@@ -790,8 +790,8 @@ function renderPlayer() {
     <div class="player ${work ? 'is-work' : 'is-rest'}">
       <div class="obhead">
         <button class="back" data-act="close" aria-label="Workout beenden">✕</button>
-        <div class="progress"><i id="pbar" style="width:${mainPct()}%"></i></div>
-        <span id="ppct" class="pct">${Math.floor(mainPct())} %</span>
+        ${st.phase === 'warmup' || st.intro ? '<span style="flex:1"></span>' : `<div class="progress"><i id="pbar" style="width:${mainPct()}%"></i></div>
+        <span id="ppct" class="pct">${Math.floor(mainPct())} %</span>`}
       </div>
       <p class="phase">${phaseLabel(st, w)}</p>
       <div class="pfig">${figRot(id, 'lg')}</div>
