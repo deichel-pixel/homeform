@@ -158,8 +158,8 @@ export const EXERCISES3 = [
     tips: ['Füße schulterbreit, Hantel mit beiden Händen', 'Hüfte nach hinten schieben, Hantel zwischen den Beinen durch', 'Hüfte explosiv nach vorn strecken, die Arme bleiben gestreckt und schwingen nur mit', 'Oben bis Brusthöhe, Rücken bleibt gerade'],
     view: 'side', cycle: 1800,
     keys: two(
-      { hip: [-20, 86], torso: 70, head: -15, aL: { h: [-4, 60], z: -4, str: true }, aR: { h: [-4, 60], z: 4, str: true }, lL: { f: [-3, 7], z: -16 }, lR: { f: [3, 7], z: 16 } },
-      { hip: [2, 93], torso: -3, aL: { h: [55, 132], z: -4, str: true }, aR: { h: [55, 132], z: 4, str: true }, lL: { f: [-3, 7], z: -16 }, lR: { f: [3, 7], z: 16 } },
+      { hip: [-20, 86], torso: 70, head: -15, join: true, aL: { h: [-4, 60], z: 0 }, aR: { h: [-4, 60], z: 0 }, lL: { f: [-3, 7], z: -16 }, lR: { f: [3, 7], z: 16 } },
+      { hip: [2, 93], torso: -3, join: true, aL: { h: [55, 132], z: 0 }, aR: { h: [55, 132], z: 0 }, lL: { f: [-3, 7], z: -16 }, lR: { f: [3, 7], z: 16 } },
     ),
   },
   {
@@ -168,8 +168,8 @@ export const EXERCISES3 = [
     tips: ['Hantel schräg über der rechten Schulter', 'Mit gestreckten Armen diagonal nach unten zum linken Knie ziehen, Oberkörper dreht mit', 'Knie leicht beugen, Rücken gerade', 'Kontrolliert zurück, nach der Hälfte Seite wechseln'],
     view: 'side', cycle: 2600, yaw: 70, box: { y0: -4 },
     keys: two(
-      { hip: [0, 93], torso: 0, tw: -35, aL: { h: [28.6, 183], z: 20, str: true }, aR: { h: [28.6, 183], z: 20, str: true }, ...WOOD_LEGS },
-      { hip: [-14, 80], torso: 30, tw: 35, head: -10, aL: { h: [28.8, 83], z: -25, str: true }, aR: { h: [28.8, 83], z: -25, str: true }, ...WOOD_LEGS },
+      { hip: [0, 93], torso: 0, tw: -35, join: true, aL: { h: [28.6, 183], z: 20 }, aR: { h: [28.6, 183], z: 20 }, ...WOOD_LEGS },
+      { hip: [-14, 80], torso: 30, tw: 35, head: -10, join: true, aL: { h: [28.8, 83], z: -25 }, aR: { h: [28.8, 83], z: -25 }, ...WOOD_LEGS },
     ),
   },
 ];

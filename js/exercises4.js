@@ -25,8 +25,27 @@ const WRIST = (v) => ({
   lL: { f: [42, 7], z: -12 }, lR: { f: [44, 7], z: 12 },
 });
 
-// Hände hinter dem Kopf, Ellbogen weit offen
-const HEAD_HANDS = { aL: { h: [-4, 166], z: -12, kp: [2, 168], kpz: -48 }, aR: { h: [-4, 166], z: 12, kp: [2, 168], kpz: 48 } };
+// Arme über dem Kopf
+const ARMS_UP = { aL: { h: [6, 196], z: -16 }, aR: { h: [6, 196], z: 16 } };
+
+// Seitliches Schrittlaufen: Nachstellschritte, zweimal nach rechts, zweimal zurück.
+// Jeder Schritt: Fuß hebt kurz ab und setzt 22 cm weiter auf, die Hüfte wandert mit.
+function shuffleKeys() {
+  // [linker Fuß, rechter Fuß, welcher Fuß ist in der Luft ('L'/'R'/'')]
+  const seq = [
+    [-45, -15, ''], [-45, 0, 'R'], [-45, 15, ''], [-30, 15, 'L'], [-15, 15, ''], [-15, 30, 'R'], [-15, 45, ''], [0, 45, 'L'],
+    [15, 45, ''], [0, 45, 'L'], [-15, 45, ''], [-15, 30, 'R'], [-15, 15, ''], [-30, 15, 'L'], [-45, 15, ''], [-45, 0, 'R'],
+  ];
+  return seq.map(([l, r, up], i) => ({
+    t: i / 16,
+    pose: FS({
+      hip: [(l + r) / 2, up ? 83 : 80],
+      aL: { h: [(l + r) / 2 - 20, 100], z: 18, kp: [(l + r) / 2 - 30, 112], kpz: 8 },
+      aR: { h: [(l + r) / 2 + 20, 100], z: 18, kp: [(l + r) / 2 + 30, 112], kpz: 8 },
+      lL: { f: [l, up === 'L' ? 18 : 7] }, lR: { f: [r, up === 'R' ? 18 : 7] },
+    }),
+  }));
+}
 
 // Hampelmann-Bogen für die Arme (wie in exercises.js)
 const jjArm = (deg) => {
@@ -115,26 +134,21 @@ export const EXERCISES4 = [
   {
     id: 'crossKneeRaise', name: 'Kreuz-Knieheber', equip: 'none', level: 1,
     muscles: ['Ausdauer', 'seitlicher Bauch', 'Hüftbeuger'], phases: ['warmup', 'main'], stress: [],
-    tips: ['Hände hinter den Kopf, Ellbogen weit offen', 'Ein Knie schräg vor den Körper ziehen', 'Den gegenüberliegenden Ellbogen zum Knie drehen', 'Zügig abwechseln, ohne zu springen'],
-    view: 'side', cycle: 1700, yaw: 55,
+    tips: ['Aufrecht stehen, beide Arme über den Kopf strecken', 'Ein Knie schräg vor den Körper hochziehen', 'Die gegenüberliegende Hand zieht herunter und tippt ans Knie, Oberkörper dreht leicht mit', 'Zurück nach oben strecken, dann die andere Seite, ohne zu springen'],
+    view: 'side', cycle: 1800, yaw: 55,
     keys: [
-      { t: 0, pose: ST({ ...HEAD_HANDS }) },
-      { t: 0.25, pose: ST({ torso: 14, tw: -32, ...HEAD_HANDS, lR: { f: [20, 54], ft: -30, z: -4 } }) },
-      { t: 0.5, pose: ST({ ...HEAD_HANDS }) },
-      { t: 0.75, pose: ST({ torso: 14, tw: 32, ...HEAD_HANDS, lL: { f: [20, 54], ft: -30, z: 4 } }) },
+      { t: 0, pose: ST({ ...ARMS_UP }) },
+      { t: 0.25, pose: ST({ torso: 16, tw: -28, head: -10, aL: { h: [30, 86], z: 8 }, aR: { h: [-14, 104], z: 24 }, lR: { f: [24, 52], ft: -30, z: 0 } }) },
+      { t: 0.5, pose: ST({ ...ARMS_UP }) },
+      { t: 0.75, pose: ST({ torso: 16, tw: 28, head: -10, aR: { h: [30, 86], z: -8 }, aL: { h: [-14, 104], z: -24 }, lL: { f: [24, 52], ft: -30, z: 0 } }) },
     ],
   },
   {
     id: 'lateralShuffle', name: 'Seitliches Schrittlaufen', equip: 'none', level: 1,
     muscles: ['Beine', 'Po', 'Ausdauer'], phases: ['main'], stress: ['knee'],
-    tips: ['Knie leicht gebeugt, Oberkörper etwas vorgeneigt', 'Mit schnellen Nachstellschritten zur Seite', 'Füße kreuzen nicht, bleiben flach am Boden', 'Zwei, drei Schritte, dann zurück'],
-    view: 'front', cycle: 2000, box: { y0: -4 },
-    keys: [
-      { t: 0, pose: FS({ hip: [-20, 80], aL: { h: [-26, 108] }, aR: { h: [26, 108] }, lL: { f: [-44, 7] }, lR: { f: [4, 7] } }) },
-      { t: 0.25, pose: FS({ hip: [0, 82], aL: { h: [-26, 108] }, aR: { h: [26, 108] }, lL: { f: [-16, 7] }, lR: { f: [16, 7] } }) },
-      { t: 0.5, pose: FS({ hip: [20, 80], aL: { h: [-26, 108] }, aR: { h: [26, 108] }, lL: { f: [-4, 7] }, lR: { f: [44, 7] } }) },
-      { t: 0.75, pose: FS({ hip: [0, 82], aL: { h: [-26, 108] }, aR: { h: [26, 108] }, lL: { f: [-16, 7] }, lR: { f: [16, 7] } }) },
-    ],
+    tips: ['Tiefe Grundstellung: Knie gebeugt, Hände vor dem Körper', 'Der Fuß in Laufrichtung macht einen Schritt zur Seite, der andere zieht nach', 'Füße kreuzen nicht, Hüfte bleibt auf gleicher Höhe', 'Zwei Schritte nach rechts, zwei zurück, zügig im Wechsel'],
+    view: 'front', cycle: 3000, ease: 'linear', box: { x0: -125, w: 250, y0: -4 },
+    keys: shuffleKeys(),
   },
   {
     id: 'jumpRope', name: 'Seilspringen ohne Seil', equip: 'none', level: 1, loud: true,
@@ -179,14 +193,14 @@ export const EXERCISES4 = [
       { t: 0.06, pose: PUT() },
       { t: 0.7, pose: PUD() },
       { t: 0.78, pose: PUD({ hip: [-4, 12], torso: 88 }) },
-      { t: 0.88, pose: { hip: [-11, 28.8], torso: 57.3, head: -8, aL: { h: [40, 3] }, aR: { h: [44, 3] }, lL: { f: [-85, 26.5], ft: 150 }, lR: { f: [-83, 26.5], ft: 150 } } },
+      { t: 0.88, pose: { hip: [-11, 28.8], torso: 57.3, head: -8, aL: { h: [40, 3] }, aR: { h: [44, 3] }, lL: { f: [-85, 26.5], ft: -210 }, lR: { f: [-83, 26.5], ft: -210 } } },
     ],
   },
 
   // ---------- Trizeps ----------
   {
     id: 'oneArmOverheadTricep', name: 'Einarmiges Trizepsdrücken über Kopf', equip: 'db', level: 1,
-    muscles: ['Trizeps'], phases: ['main'], stress: ['shoulder'], db: 'R', dbN: 1, sides: true, grip: 'x', hot: ['ua.R'],
+    muscles: ['Trizeps'], phases: ['main'], stress: ['shoulder'], db: 'R', dbN: 1, sides: true, grip: 'xs', hot: ['ua.R'],
     griff: 'Eine Hantel, Handfläche zeigt nach innen',
     tips: ['Hantel mit einer Hand über den Kopf strecken', 'Oberarm bleibt senkrecht neben dem Kopf, Ellbogen zeigt zur Decke', 'Hantel hinter den Kopf senken, nur der Unterarm bewegt sich', 'Nach der Hälfte Arm wechseln, die freie Hand kann den Oberarm stützen'],
     view: 'side', cycle: 2600, box: { y0: -4 }, yaw: 35,
@@ -197,7 +211,7 @@ export const EXERCISES4 = [
   },
   {
     id: 'skullCrusher', name: 'Skull Crusher', equip: 'db', level: 2,
-    muscles: ['Trizeps'], phases: ['main'], stress: ['shoulder'], db: true, grip: 'x', hot: ['ua'],
+    muscles: ['Trizeps'], phases: ['main'], stress: ['shoulder'], db: true, grip: 'xs', hot: ['ua'],
     griff: 'Neutraler Griff: Handflächen zeigen zueinander',
     tips: ['Rückenlage, Arme senkrecht über den Schultern', 'Oberarme bleiben still', 'Hanteln mit den Unterarmen neben die Stirn senken', 'Nur über die Ellbogen wieder hochstrecken'],
     view: 'side', cycle: 2600, box: { x0: -110, w: 220 }, yaw: 30,
@@ -232,7 +246,7 @@ export const EXERCISES4 = [
   },
   {
     id: 'benchSkullCrusher', name: 'Skull Crusher auf der Bank', equip: 'db', needs: 'box', level: 2,
-    muscles: ['Trizeps'], phases: ['main'], stress: ['shoulder'], db: true, grip: 'x', hot: ['ua'],
+    muscles: ['Trizeps'], phases: ['main'], stress: ['shoulder'], db: true, grip: 'xs', hot: ['ua'],
     griff: 'Neutraler Griff: Handflächen zeigen zueinander',
     tips: ['Rücken auf der Kiste, Arme senkrecht über den Schultern', 'Oberarme bleiben still', 'Hanteln mit den Unterarmen neben die Stirn senken', 'Nur über die Ellbogen wieder hochstrecken'],
     view: 'side', cycle: 2600, box: { x0: -110, w: 220 }, yaw: 30, props: [BENCH],
@@ -267,12 +281,12 @@ export const EXERCISES4 = [
   {
     id: 'hipThrust', name: 'Hip Thrust', equip: 'none', needs: 'box', level: 1,
     muscles: ['Po', 'hintere Oberschenkel'], phases: ['main'], stress: [], hot: ['gl'],
-    tips: ['Oberer Rücken an der Kistenkante, Füße hüftbreit aufgestellt', 'Hüfte hochdrücken, bis der Körper von Schultern bis Knie gerade ist', 'Oben den Po fest anspannen, Kinn zur Brust', 'Langsam absenken, Schultern bleiben auf der Kiste'],
+    tips: ['Oberer Rücken an der Kistenkante, Füße hüftbreit aufgestellt, Hände auf der Hüfte', 'Hüfte hochdrücken, bis der Körper von Schultern bis Knie gerade ist', 'Oben den Po fest anspannen, Kinn zur Brust', 'Langsam absenken, Schultern bleiben auf der Kiste'],
     view: 'side', cycle: 2800, box: { x0: -90, w: 200 }, yaw: 25, props: [{ u0: -70, u1: -28, v0: 0, v1: 42 }],
     keys: [
-      { t: 0, pose: { hip: [8, 18], torso: -56, head: 20, aL: { h: [-30, 44], z: -30 }, aR: { h: [-30, 44], z: 30 }, lL: { f: [44, 7] }, lR: { f: [46, 7] } } },
-      { t: 0.4, pose: { hip: [19, 50], torso: -92, head: 38, aL: { h: [-30, 44], z: -30 }, aR: { h: [-30, 44], z: 30 }, lL: { f: [44, 7] }, lR: { f: [46, 7] } } },
-      { t: 0.55, pose: { hip: [19, 50], torso: -92, head: 38, aL: { h: [-30, 44], z: -30 }, aR: { h: [-30, 44], z: 30 }, lL: { f: [44, 7] }, lR: { f: [46, 7] } } },
+      { t: 0, pose: { hip: [8, 18], torso: -56, head: 20, aL: { h: [2, 25], z: -22, kp: [-16, 30], kpz: -44 }, aR: { h: [2, 25], z: 22, kp: [-16, 30], kpz: 44 }, lL: { f: [44, 7] }, lR: { f: [46, 7] } } },
+      { t: 0.4, pose: { hip: [19, 50], torso: -92, head: 38, aL: { h: [11, 54], z: -22, kp: [-10, 58], kpz: -44 }, aR: { h: [11, 54], z: 22, kp: [-10, 58], kpz: 44 }, lL: { f: [44, 7] }, lR: { f: [46, 7] } } },
+      { t: 0.55, pose: { hip: [19, 50], torso: -92, head: 38, aL: { h: [11, 54], z: -22, kp: [-10, 58], kpz: -44 }, aR: { h: [11, 54], z: 22, kp: [-10, 58], kpz: 44 }, lL: { f: [44, 7] }, lR: { f: [46, 7] } } },
     ],
   },
   {
@@ -281,11 +295,16 @@ export const EXERCISES4 = [
     griff: 'Hanteln hängen seitlich, Handflächen zeigen zum Körper',
     tips: ['Ganzer Fuß auf die Kiste', 'Über das vordere Bein hochdrücken, nicht vom hinteren abstoßen', 'Oben aufrecht stehen, Hanteln hängen ruhig', 'Kontrolliert zurück, nach der Hälfte Bein wechseln'],
     view: 'side', cycle: 3000, box: { y0: -8, h: 230 }, props: [{ u0: 18, u1: 62, v0: 0, v1: 40 }],
+    // rechter Fuß auf die Kiste → über das rechte Bein hoch, linkes Knie zieht gebeugt nach → oben stehen
+    // → linker Fuß zurück auf den Boden → rechter Fuß folgt
     keys: [
-      { t: 0, pose: ST() },
-      { t: 0.25, pose: ST({ hip: [8, 96], torso: 8, ...hangHands(8, 96), lR: { f: [34, 47] } }) },
-      { t: 0.5, pose: ST({ hip: [34, 133], ...hangHands(34, 133), lL: { f: [31, 47] }, lR: { f: [37, 47] } }) },
-      { t: 0.75, pose: ST({ hip: [8, 96], torso: 8, ...hangHands(8, 96), lR: { f: [34, 47] } }) },
+      { t: 0, pose: ST({ hip: [0, 91], ...hangHands(0, 91) }) },
+      { t: 0.14, pose: ST({ hip: [6, 89], torso: 10, ...hangHands(8, 89), lR: { f: [36, 47], ft: 0 } }) },
+      { t: 0.32, pose: ST({ hip: [26, 116], torso: 14, ...hangHands(28, 116), lR: { f: [36, 47], ft: 0 }, lL: { f: [12, 34], ft: -30 } }) },
+      { t: 0.46, pose: ST({ hip: [34, 129], ...hangHands(34, 129), lL: { f: [31, 47], ft: 0 }, lR: { f: [37, 47], ft: 0 } }) },
+      { t: 0.56, pose: ST({ hip: [34, 129], ...hangHands(34, 129), lL: { f: [31, 47], ft: 0 }, lR: { f: [37, 47], ft: 0 } }) },
+      { t: 0.7, pose: ST({ hip: [24, 114], torso: 6, ...hangHands(24, 114), lR: { f: [36, 47], ft: 0 }, lL: { f: [8, 26], ft: -25 } }) },
+      { t: 0.84, pose: ST({ hip: [6, 89], torso: 6, ...hangHands(6, 89), lR: { f: [36, 47], ft: 0 }, lL: { f: [-3, 7] } }) },
     ],
   },
 ];

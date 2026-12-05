@@ -184,7 +184,7 @@ export const EXERCISES2 = [
   },
   {
     id: 'kickback', name: 'Trizeps-Kickback', equip: 'db', level: 1,
-    muscles: ['Trizeps'], phases: ['main'], stress: ['back'], db: true, grip: 'x', griff: 'Handflächen zeigen zum Körper',
+    muscles: ['Trizeps'], phases: ['main'], stress: ['back'], db: true, grip: 'xs', griff: 'Handflächen zeigen zum Körper',
     tips: ['Hüfte nach hinten, Oberkörper weit vorgebeugt, Rücken gerade', 'Oberarme liegen eng am Körper, parallel zum Rücken', 'Nur der Ellbogen bewegt sich: Arm nach hinten ganz durchstrecken', 'Oben kurz halten, langsam zurück'],
     view: 'side', cycle: 2600,
     // Oberarm bleibt fest parallel zum Oberkörper (Ellbogen-Ziel), der Unterarm streckt sich nach hinten in Verlängerung

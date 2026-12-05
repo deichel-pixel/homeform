@@ -13,6 +13,7 @@
 //   tw:    Grad             Oberkörper-Drehung (nur Seitenansicht), z. B. Russian Twist
 //   hz/sz: seitliche Verschiebung von Hüfte bzw. Schultern (nur Seitenansicht), sz = hz wenn nicht gesetzt
 //   aL/aR.str: Arm bleibt gestreckt (Hand in voller Armlänge Richtung Ziel)
+//   join: beide Hände an EINER Hantel, Arme gestreckt, aL.h gibt die Richtung (Swing, Holzhacker)
 //   kp/kpz: Pol für Ellbogen bzw. Knie (Gelenk zeigt in diese Richtung, Ziel wird exakt erreicht)
 //   lL/lR.fo: Fuß nach außen gedreht in Grad (nur Seitenansicht, z. B. Sumo)
 // Übungs-Felder: db true (Paar) | 'one' (eine Hantel, beide Hände) | 'R' (eine Hantel rechts), props [{u0,u1,v0,v1,w0,w1}] Kiste/Stuhl/Wand, band 'feet' | [u,v] Bandanker
@@ -92,9 +93,24 @@ export function computePose(p, view) {
     head: lift(sh[0] + hdir[0] * (SEG.neck + SEG.head), sh[1] + hdir[1] * (SEG.neck + SEG.head), sz),
   };
   const tw = (p.tw || 0) * D2R;
+  const shOf = (sg) => (side ? [sh[0] + perpS[0] * Math.sin(tw) * SW * sg, sh[1] + perpS[1] * Math.sin(tw) * SW * sg, Math.cos(tw) * SW * sg + sz] : lift(sh[0] + perpS[0] * SW * sg, sh[1] + perpS[1] * SW * sg));
+  // join: beide Hände halten EINE Hantel mit gestreckten Armen. Ziel = aL.h als Richtung;
+  // die Hände treffen sich in dem Punkt, den beide Arme gerade noch erreichen.
+  let joinT = null;
+  if (p.join && p.aL && p.aL.h) {
+    const SL = shOf(-1), SR = shOf(1), M = mul(add(SL, SR), 0.5);
+    const dir = norm(sub(lift(p.aL.h[0], p.aL.h[1], (p.aL.z ?? 0) + sz), M));
+    const Lm = SEG.ua + SEG.fa - 0.8;
+    let d = Infinity;
+    for (const S0 of [SL, SR]) {
+      const w = sub(M, S0), b = dot(dir, w), disc = b * b - dot(w, w) + Lm * Lm;
+      if (disc > 0) d = Math.min(d, -b + Math.sqrt(disc));
+    }
+    if (d < Infinity) joinT = add(M, mul(dir, d));
+  }
   for (const s of ['L', 'R']) {
     const sg = s === 'L' ? -1 : 1;
-    const shS = side ? [sh[0] + perpS[0] * Math.sin(tw) * SW * sg, sh[1] + perpS[1] * Math.sin(tw) * SW * sg, Math.cos(tw) * SW * sg + sz] : lift(sh[0] + perpS[0] * SW * sg, sh[1] + perpS[1] * SW * sg);
+    const shS = shOf(sg);
     const wW = (SW + HW) / 2;
     const waistS = side ? [waist[0] + perpW[0] * Math.sin(tw / 2) * wW * sg, waist[1] + perpW[1] * Math.sin(tw / 2) * wW * sg, Math.cos(tw / 2) * wW * sg + wz] : lift(waist[0] + perpW[0] * wW * sg, waist[1] + perpW[1] * wW * sg);
     const hipS = side ? lift(hip[0], hip[1], sg * HW + hz) : lift(hip[0] + perpH[0] * HW * sg, hip[1] + perpH[1] * HW * sg);
@@ -102,7 +118,8 @@ export function computePose(p, view) {
     // Arm-Ziele wandern mit den Schultern seitlich mit (sz)
     let aT = a.h ? lift(a.h[0], a.h[1], (a.z ?? (side ? sg * 20 : 0)) + sz) : add(shS, [0, -56, 0]);
     // str: Arm bleibt gestreckt, die Hand liegt immer in voller Armlänge in Zielrichtung (Swing, Holzhacker)
-    if (a.str) aT = add(shS, mul(norm(sub(aT, shS)), SEG.ua + SEG.fa - 0.3));
+    if (joinT) aT = joinT;
+    else if (a.str) aT = add(shS, mul(norm(sub(aT, shS)), SEG.ua + SEG.fa - 0.3));
     const [elbow, hand] = a.kp
       ? ikPole(shS, aT, lift(a.kp[0], a.kp[1], (a.kpz ?? (side ? sg * 20 : 0)) + sz), SEG.ua, SEG.fa)
       : a.k
@@ -402,7 +419,8 @@ export class Figure {
               cc = q.hand;
               const f = norm(sub(q.hand, q.elbow));
               const base = ex.grip === 'x' ? [1, 0, 0] : [0, 0, 1];
-              let v = sub(base, mul(f, dot(base, f)));
+              // 'xs': neutraler Griff, Hantel dreht mit dem Unterarm in der Seitenebene (kein Umklappen, wenn der Unterarm waagerecht ist)
+              let v = ex.grip === 'xs' ? cross([0, 0, 1], f) : sub(base, mul(f, dot(base, f)));
               if (len(v) < 0.3) v = [0, 1, 0];
               ax = norm(v);
             }
