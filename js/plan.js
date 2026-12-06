@@ -311,7 +311,7 @@ export function buildWorkout(p, idx, A = {}) {
   const [wMin, mMin, cMin] = MINUTES[p.minutes];
   const beginnerLong = p.level === 0 && p.minutes >= 45;
   const base = p.minutes <= 30 ? 6 : 8;
-  const roundRest = beginnerLong ? 120 : 60;
+  const roundRest = 30; // Pause zwischen Blöcken bzw. Runden; 1 Minute gibt es nur zur Halbzeit
   const mainMin = beginnerLong ? mMin - 4 : mMin;
   const rand = rng(idx * 7919 + 17);
   const avail = available(p, diff);
@@ -379,7 +379,7 @@ export function buildWorkout(p, idx, A = {}) {
 
   const { blocks, blockRest, half } = makeBlocks(format, base, mainMin * 60, p.level, work, rest, roundRest, main.length);
   const db = allocate(p, main, A);
-  return { v: 2, idx, name, focus, diff, vol, format, work, rest, roundRest, blockRest, half, blocks, main, warmup, cooldown, ...db };
+  return { v: 3, idx, name, focus, diff, vol, format, work, rest, roundRest, blockRest, half, blocks, main, warmup, cooldown, ...db };
 }
 
 // =====================================================================

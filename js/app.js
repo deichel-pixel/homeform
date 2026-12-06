@@ -549,7 +549,7 @@ function finish(level) {
 // Plan & aktuelles Workout
 // =====================================================================
 function currentWorkout() {
-  if (!S.current || S.current.idx !== S.planIdx || S.current.v !== 2) {
+  if (!S.current || S.current.idx !== S.planIdx || S.current.v !== 3) {
     S.current = buildWorkout(S.profile, S.planIdx, S.adapt);
     save();
   }
