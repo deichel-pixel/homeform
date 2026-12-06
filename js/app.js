@@ -549,7 +549,7 @@ function finish(level) {
 // Plan & aktuelles Workout
 // =====================================================================
 function currentWorkout() {
-  if (!S.current || S.current.idx !== S.planIdx || S.current.v !== 3) {
+  if (!S.current || S.current.idx !== S.planIdx || S.current.v !== 4) {
     S.current = buildWorkout(S.profile, S.planIdx, S.adapt);
     save();
   }
@@ -598,7 +598,7 @@ function showPreview() {
   const rows = (idx) => idx.map((mi) => row(w.main[mi])).join('');
   const part = (t) => `<p class="blockhead" style="color:var(--text);font-size:14px">${t}</p>`;
   const HALF = '<div class="note small">⏸ <b>Halbzeit:</b> 1 Minute Pause</div>';
-  const setHead = (b, i) => `<p class="blockhead">Block ${i} · 2 Sätze · ${b.setRest} s Satzpause</p>`;
+  const setHead = (b, i) => `<p class="blockhead">Block ${i} · ${b.works.length} Sätze · ${b.setRest} s Satzpause</p>`;
   let main = '', sub = '';
   if (w.format === 'circuit') {
     main = rows(w.blocks[0].idx) + `<p class="small muted">Halbzeit nach Runde ${w.half.set + 1}: 1 Minute Pause.</p>`;

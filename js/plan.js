@@ -319,7 +319,10 @@ export function buildWorkout(p, idx, A = {}) {
 
   // Format zuerst: es bestimmt, wie viele Übungen es werden
   const format = FORMAT_ORDER[idx % FORMAT_ORDER.length];
-  const size = makeBlocks(format, base, mainMin * 60, p.level, work, rest, roundRest).n;
+  // Cardio-Tage: nur so viele Übungen, wie es verschiedene Cardio-Übungen gibt (Varianten zählen einmal)
+  const cardioIds = new Set(mainPool.filter((x) => x.cats.includes('cardio')).map((x) => x.id));
+  const maxN = focus === 'cardio' ? [...cardioIds].filter((id) => { const e = byId(id); return !(e.easier && cardioIds.has(e.easier)); }).length : Infinity;
+  const size = makeBlocks(format, base, mainMin * 60, p.level, work, rest, roundRest, null, maxN).n;
 
   // Keine Wiederholungen: erst unbenutzte Übungen der Kategorie, dann ähnliche, dann notfalls doppelt.
   // Leichte/schwere Variante derselben Übung (z. B. Knie-Liegestütz/Liegestütz) zählen als eine.
@@ -377,9 +380,9 @@ export function buildWorkout(p, idx, A = {}) {
   const lastO = [...cooldown].reverse().find((x) => x.id !== 'tricepStretch');
   if (over > 0 && lastO) lastO.secs = Math.max(20, lastO.secs - over);
 
-  const { blocks, blockRest, half } = makeBlocks(format, base, mainMin * 60, p.level, work, rest, roundRest, main.length);
+  const { blocks, blockRest, half } = makeBlocks(format, base, mainMin * 60, p.level, work, rest, roundRest, main.length, maxN);
   const db = allocate(p, main, A);
-  return { v: 3, idx, name, focus, diff, vol, format, work, rest, roundRest, blockRest, half, blocks, main, warmup, cooldown, ...db };
+  return { v: 4, idx, name, focus, diff, vol, format, work, rest, roundRest, blockRest, half, blocks, main, warmup, cooldown, ...db };
 }
 
 // =====================================================================
@@ -393,7 +396,7 @@ export function buildWorkout(p, idx, A = {}) {
 export const FORMAT_LABEL = { split: 'Sätze geteilt', many: 'Viele Blöcke', mirror: 'Vor & zurück', circuit: 'Zirkel', pyramid: 'Zeit-Pyramide', sets: 'Sätze' };
 export const FORMAT_INFO = {
   split: 'Meist 3 Übungen im Wechsel, 2 Sätze, dann der nächste Block. Nach der Halbzeit kommen alle Blöcke noch einmal mit 2 Sätzen.',
-  many: 'Viele verschiedene Übungen, meist 3 im Wechsel, 2 Sätze pro Block, dann der nächste Block.',
+  many: 'Viele verschiedene Übungen, meist 3 im Wechsel, 2 Sätze pro Block (an Cardio-Tagen auch mehr), dann der nächste Block.',
   mirror: 'Jede Übung einmal hintereinander. Nach der Halbzeit dieselben Übungen in umgekehrter Reihenfolge.',
   circuit: 'Alle Übungen nacheinander, danach die nächste Runde.',
   pyramid: 'Gleiche Übungen in jeder Runde, die Arbeitszeit steigt und fällt wieder.',
@@ -441,10 +444,11 @@ export const mainSecs = (w) => mainSteps(w).reduce((a, s) => a + s.secs, 0);
 
 // Kandidaten bauen und den nehmen, der am besten zur Zielzeit passt.
 // fixN: Anzahl Übungen steht schon fest (zweiter Aufruf mit der tatsächlichen Übungszahl)
-function makeBlocks(format, base, target, level, work, rest, roundRest, fixN = null) {
+// maxN: höchstens so viele verschiedene Übungen (Cardio-Tag); „Viele Blöcke“ nimmt dann bis zu 4 Sätze
+function makeBlocks(format, base, target, level, work, rest, roundRest, fixN = null, maxN = Infinity) {
   const setRest = level === 0 ? 45 : 30;
   const cands = [];
-  const ns = (list) => (fixN ? [fixN] : list);
+  const ns = (list) => (fixN ? [fixN] : list.filter((n) => n <= maxN).concat(list.every((n) => n > maxN) ? [Math.max(2, maxN)] : []));
   const add = (c, n, extra = 0) => cands.push({ ...c, format, n, extra });
   if (format === 'circuit') {
     for (const n of ns([base])) {
@@ -452,16 +456,18 @@ function makeBlocks(format, base, target, level, work, rest, roundRest, fixN = n
       for (let r = 2; r <= 8; r++) add({ blocks: [{ idx: all, works: Array(r).fill(work), rest, setRest: roundRest }], blockRest: 0, half: { block: 0, set: Math.round(r / 2) - 1 } }, n);
     }
   } else if (format === 'split' || format === 'many') {
-    for (const n of ns(format === 'split' ? [3, 4, 5, 6, 7, 8, 9, 10, 11, 12] : [6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18])) {
+    for (const n of ns(format === 'split' ? [3, 4, 5, 6, 7, 8, 9, 10, 11, 12] : [6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24])) {
       const groups = chunks(n, 3);
-      const mk = (idx, part) => ({ idx, works: [work, work], rest, setRest, part });
+      const mk = (idx, part, S = 2) => ({ idx, works: Array(S).fill(work), rest, setRest, part });
       if (format === 'split') {
         const blocks = [...groups.map((g) => mk(g, 1)), ...groups.map((g) => mk(g, 2))];
         add({ blocks, blockRest: roundRest, half: { block: groups.length - 1, set: 1 } }, n);
       } else {
         const h = Math.ceil(groups.length / 2);
-        const blocks = groups.map((g, i) => mk(g, i < h ? 1 : 2));
-        add({ blocks, blockRest: roundRest, half: groups.length > 1 ? { block: h - 1, set: 1 } : null }, n);
+        for (const S of maxN < Infinity ? [2, 3, 4] : [2]) {
+          const blocks = groups.map((g, i) => mk(g, i < h ? 1 : 2, S));
+          add({ blocks, blockRest: roundRest, half: groups.length > 1 ? { block: h - 1, set: S - 1 } : null }, n);
+        }
       }
     }
   } else if (format === 'mirror') {
@@ -489,7 +495,7 @@ export function describe(w) {
   if (w.format === 'circuit') return `Zirkel: ${n} Übungen × ${b[0].works.length} Runden`;
   const sz = (list) => { const u = [...new Set(list.map((x) => x.idx.length))].sort(); return u.length > 1 ? `mit ${u[0]}–${u[u.length - 1]}` : `à ${u[0]}`; };
   if (w.format === 'split') { const G = b.length / 2; return `${G} ${G === 1 ? 'Block' : 'Blöcke'} ${sz(b)} Übungen × 2 Sätze, nach der Halbzeit nochmal`; }
-  if (w.format === 'many') return `${b.length} Blöcke ${sz(b)} Übungen × 2 Sätze`;
+  if (w.format === 'many') return `${b.length} Blöcke ${sz(b)} Übungen × ${b[0].works.length} Sätze`;
   if (w.format === 'mirror') return `${n} Übungen ${b[0].works.length > 1 ? '2× ' : ''}vorwärts, nach der Halbzeit rückwärts`;
   if (w.format === 'pyramid') return `Zeit-Pyramide ${b[0].works.join('-')} s${b.length > 1 ? `, ${b.length} Durchgänge` : ''}`;
   return `${b.length} Blöcke × ${b[0].works.length} Sätze`;
