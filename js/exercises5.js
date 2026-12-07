@@ -41,18 +41,21 @@ export const EXERCISES5 = [
   {
     id: 'armSwings', name: 'Arme öffnen und kreuzen', equip: 'none', level: 1,
     muscles: ['Brust', 'Schultern', 'oberer Rücken'], phases: ['warmup'], stress: [],
-    tips: ['Locker stehen, Knie leicht gebeugt', 'Arme auf Schulterhöhe weit zur Seite öffnen', 'Dann vor der Brust überkreuzen, abwechselnd oben und unten', 'Zügig, aber ohne Ruck'],
-    view: 'front', cycle: 1400, box: { y0: -4 },
+    tips: ['Locker stehen, Knie leicht gebeugt', 'Gestreckte Arme auf Schulterhöhe weit zur Seite öffnen, Brust raus', 'Dann vor der Brust überkreuzen wie eine Umarmung, einmal rechts oben, einmal links oben', 'Schwungvoll, aber ohne Ruck'],
+    view: 'front', cycle: 2600, box: { y0: -4 }, yaw: 45,
+    // offen → gekreuzt (rechter Arm oben) → offen → gekreuzt (linker Arm oben); Arme bleiben gestreckt
     keys: [
-      { t: 0, pose: FS({ hip: [0, 91], aL: { h: [-74, 136], z: -6 }, aR: { h: [74, 136], z: -6 } }) },
-      { t: 0.5, pose: FS({ hip: [0, 92], aL: { h: [24, 134], z: 40 }, aR: { h: [-24, 128], z: 34 } }) },
+      { t: 0, pose: FS({ hip: [0, 91], aL: { h: [-80, 134], z: -8, str: true }, aR: { h: [80, 134], z: -8, str: true } }) },
+      { t: 0.25, pose: FS({ hip: [0, 92], aL: { h: [22, 124], z: 52, str: true }, aR: { h: [-22, 132], z: 56, str: true } }) },
+      { t: 0.5, pose: FS({ hip: [0, 91], aL: { h: [-80, 134], z: -8, str: true }, aR: { h: [80, 134], z: -8, str: true } }) },
+      { t: 0.75, pose: FS({ hip: [0, 92], aL: { h: [22, 132], z: 56, str: true }, aR: { h: [-22, 124], z: 52, str: true } }) },
     ],
   },
   {
     id: 'sideReach', name: 'Seitliches Strecken', equip: 'none', level: 1,
     muscles: ['seitlicher Bauch', 'Rücken', 'Schultern'], phases: ['warmup'], stress: [],
     tips: ['Hüftbreit stehen, eine Hand an der Hüfte', 'Den anderen Arm über den Kopf zur Seite strecken', 'Rumpfseite lang machen, nicht nach vorn kippen', 'Ruhig im Wechsel links und rechts'],
-    view: 'front', cycle: 2600, box: { y0: -4 },
+    view: 'front', cycle: 5200, box: { y0: -4 },
     keys: [
       { t: 0, pose: FS({ aL: { h: [-24, 94], z: 4, kp: [-44, 112], kpz: 0 }, aR: { h: [24, 94], z: 4, kp: [44, 112], kpz: 0 } }) },
       { t: 0.25, pose: FS({ torso: 20, head: 6, aL: { h: [40, 192], z: 4 }, aR: { h: [24, 94], z: 4, kp: [44, 112], kpz: 0 } }) },
@@ -183,12 +186,14 @@ export const EXERCISES5 = [
   {
     id: 'figureFour', name: 'Liegende Figur-4-Dehnung', equip: 'none', level: 1,
     muscles: ['Po', 'Hüfte'], phases: ['cooldown'], stress: [], sides: true, hold: true,
-    tips: ['Rückenlage, beide Füße aufgestellt', 'Den rechten Knöchel auf das linke Knie legen', 'Das linke Bein mit beiden Händen zur Brust ziehen', 'Kopf und Schultern bleiben entspannt am Boden'],
-    view: 'side', cycle: 7000, box: { x0: -100 }, yaw: 50,
+    tips: ['Rückenlage, beide Füße aufgestellt', 'Den rechten Knöchel auf das linke Knie legen, das rechte Knie fällt nach außen: Die Beine bilden eine „4“', 'Mit beiden Händen hinter den linken Oberschenkel greifen und ihn zur Brust ziehen', 'Dehnung im rechten Po; Kopf und Schultern bleiben entspannt'],
+    view: 'side', cycle: 7000, box: { x0: -100 }, yaw: 130,
     keys: hold3(
-      SUP(),
-      SUP({ aL: { h: [6, 30], z: -8 }, aR: { h: [6, 30], z: 4 }, lL: { f: [28, 40], ft: -10, z: -6 }, lR: { f: [14, 42], z: -4, kp: [24, 26], kpz: 44 } }),
-      SUP({ aL: { h: [0, 34], z: -8 }, aR: { h: [0, 34], z: 4 }, lL: { f: [20, 48], ft: -10, z: -6 }, lR: { f: [8, 48], z: -4, kp: [20, 30], kpz: 44 } }),
+      // Ausgang: beide Füße aufgestellt → rechter Knöchel auf das linke Knie, rechtes Knie fällt nach außen
+      // → linkes Bein zur Brust ziehen, Hände greifen hinter den linken Oberschenkel
+      SUP({ lR: { f: [39, 8], ft: -5, kp: [30, 50], kpz: 12 } }),
+      SUP({ lL: { f: [36, 8], ft: -5, z: -8 }, lR: { f: [14, 52], z: -2, ft: 20, kp: [30, 30], kpz: 48 } }),
+      SUP({ head: 16, aL: { h: [-8, 34], z: -12 }, aR: { h: [-8, 34], z: 2 }, lL: { f: [27, 58], ft: 10, z: -8, kp: [-14, 70], kpz: -8 }, lR: { f: [-12, 60], z: -2, ft: 30, kp: [14, 40], kpz: 48 } }),
     ),
   },
   {

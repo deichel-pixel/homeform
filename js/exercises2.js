@@ -306,12 +306,17 @@ export const EXERCISES2 = [
     id: 'stepUp', name: 'Step-up', equip: 'none', level: 1,
     muscles: ['Beine', 'Po'], phases: ['main'], stress: ['knee'], sides: true,
     tips: ['Stabile Stufe oder Kiste', 'Ganzer Fuß auf die Stufe', 'Über das vordere Bein hochdrücken', 'Nach der Hälfte Bein wechseln'],
-    view: 'side', cycle: 2800, box: { y0: -8, h: 230 }, props: [{ u0: 18, u1: 62, v0: 0, v1: 40 }],
+    view: 'side', cycle: 3200, box: { y0: -8, h: 230 }, props: [{ u0: 18, u1: 62, v0: 0, v1: 40 }],
+    // rechter Fuß auf die Stufe → über das rechte Bein hoch, das linke Knie zieht gebeugt nach → oben stehen
+    // → linker Fuß zurück auf den Boden (Knie gebeugt) → rechter Fuß folgt
     keys: [
-      { t: 0, pose: ST() },
-      { t: 0.25, pose: ST({ hip: [8, 96], torso: 8, aL: { h: [14, 94] }, aR: { h: [-4, 96] }, lR: { f: [34, 47] } }) },
-      { t: 0.5, pose: ST({ hip: [34, 133], aL: { h: [36, 131] }, aR: { h: [40, 131] }, lL: { f: [31, 47] }, lR: { f: [37, 47] } }) },
-      { t: 0.75, pose: ST({ hip: [8, 96], torso: 8, aL: { h: [14, 94] }, aR: { h: [-4, 96] }, lR: { f: [34, 47] } }) },
+      { t: 0, pose: ST({ hip: [0, 91], aL: { h: [2, 89] }, aR: { h: [6, 89] } }) },
+      { t: 0.14, pose: ST({ hip: [6, 89], torso: 10, aL: { h: [12, 88] }, aR: { h: [16, 88] }, lR: { f: [36, 47], ft: 0 } }) },
+      { t: 0.32, pose: ST({ hip: [26, 116], torso: 14, aL: { h: [34, 115] }, aR: { h: [38, 115] }, lR: { f: [36, 47], ft: 0 }, lL: { f: [12, 34], ft: -30 } }) },
+      { t: 0.46, pose: ST({ hip: [34, 129], aL: { h: [36, 127] }, aR: { h: [40, 127] }, lL: { f: [31, 47], ft: 0 }, lR: { f: [37, 47], ft: 0 } }) },
+      { t: 0.56, pose: ST({ hip: [34, 129], aL: { h: [36, 127] }, aR: { h: [40, 127] }, lL: { f: [31, 47], ft: 0 }, lR: { f: [37, 47], ft: 0 } }) },
+      { t: 0.7, pose: ST({ hip: [24, 114], torso: 6, aL: { h: [28, 113] }, aR: { h: [32, 113] }, lR: { f: [36, 47], ft: 0 }, lL: { f: [8, 26], ft: -25 } }) },
+      { t: 0.84, pose: ST({ hip: [6, 89], torso: 6, aL: { h: [10, 88] }, aR: { h: [14, 88] }, lR: { f: [36, 47], ft: 0 }, lL: { f: [-3, 7] } }) },
     ],
   },
   {
@@ -336,7 +341,8 @@ export const EXERCISES2 = [
     muscles: ['seitlicher Po', 'Hüfte'], phases: ['main', 'warmup'], stress: ['wrist'], sides: true,
     tips: ['Vierfüßlerstand', 'Knie gebeugt seitlich anheben', 'Oberkörper bleibt ruhig', 'Nach der Hälfte Seite wechseln'],
     view: 'side', cycle: 2400, box: { x0: -115 }, yaw: 140,
-    keys: two(QUAD(), QUAD({ lR: { f: [-40, 46], ft: 180, z: 42, k: [-10, 40], kz: 44 } })),
+    // Knie-Zielpunkt in beiden Keyframes: unten unter der Hüfte am Boden, oben seitlich auf Hüfthöhe
+    keys: two(QUAD({ lR: { f: [-53, 7], ft: 180, k: [-10, 7], kz: 10 } }), QUAD({ lR: { f: [-40, 46], ft: 180, z: 42, k: [-10, 40], kz: 44 } })),
   },
   // ---------- Core ----------
   {
