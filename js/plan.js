@@ -1,5 +1,5 @@
 // HomeForm – Plan-Generator
-import { EXERCISES, byId } from './exercises.js';
+import { EXERCISES, byId, MUSCLE_GROUP } from './exercises.js';
 
 export const LEVELS = ['Anfänger', 'Mittel', 'Fortgeschritten'];
 export const TAKT = [[30, 20], [40, 20], [40, 15]];
@@ -53,6 +53,13 @@ const TEMPLATES = {
   pull: ['pull', 'core', 'pull', 'cardio', 'pull', 'core', 'pull', 'cardio', 'core', 'pull'],
   legs: ['legs', 'legs', 'core', 'legs', 'cardio', 'legs', 'core', 'legs', 'cardio', 'core'],
   cardio: Array(10).fill('cardio'),
+};
+// Muskelgruppen, auf die Aufwärmen und Dehnen an diesem Tag zielen
+const ALLG = ['Brust', 'Rücken', 'Schultern', 'Bizeps', 'Trizeps', 'Unterarme', 'Bauch', 'Po', 'Oberschenkel', 'Waden', 'Hüfte', 'Ausdauer'];
+const FOCUS_GROUPS = {
+  full: ALLG, upper: ['Brust', 'Rücken', 'Schultern', 'Bizeps', 'Trizeps', 'Unterarme'], push: ['Brust', 'Schultern', 'Trizeps'],
+  pull: ['Rücken', 'Bizeps', 'Unterarme', 'Schultern'], lower: ['Oberschenkel', 'Po', 'Hüfte', 'Waden'], legs: ['Oberschenkel', 'Po', 'Hüfte', 'Waden'],
+  cardio: ['Oberschenkel', 'Po', 'Hüfte', 'Waden', 'Ausdauer'],
 };
 export const FOCUS_LABEL = {
   full: 'Ganzkörper', upper: 'Oberkörper', lower: 'Unterkörper', push: 'Drücken: Brust, Schultern, Trizeps',
@@ -182,7 +189,7 @@ function pick(cands, used, p, rand, diff = 0) {
 const DB_TARGET = {
   dbCurl: [5, 8, 10], hammerCurl: [5, 8, 10], dbPress: [5, 8, 12], dbRow: [6, 10, 14],
   floorPress: [6, 10, 14], floorFly: [4, 6, 8], lateralRaise: [2, 4, 6], frontRaise: [2, 4, 6],
-  overheadTricep: [6, 8, 12], kickback: [3, 5, 7], gobletSquat: [8, 12, 16], dbRdl: [8, 12, 16],
+  overheadTricep: [6, 8, 12], kickback: [3, 5, 7], gobletSquat: [8, 12, 16], dbRdl: [6, 10, 16], dbSideBend: [6, 10, 14],
   dbLunge: [5, 8, 12], reverseFly: [2, 4, 6],
   arnoldPress: [4, 7, 10], dbThruster: [5, 8, 12], renegadeRow: [4, 6, 10], dbPullover: [5, 8, 12],
   dbSwing: [8, 12, 16], dbWoodchop: [4, 6, 8],
@@ -308,14 +315,15 @@ export function alternatives(p, w, id) {
 
 // A = Anpassung aus dem Feedback: { vol: -2..+3 (je 10 % dichter), diff: -1..+1 (Übungsstufe), w: { übung: kg } }
 // Beste ähnliche Übung als Ersatz: gleiche Kategorie, passende Stufe, möglichst gleiche Muskeln
-export function bestAlternative(p, w, id) {
+export function rankedAlternatives(p, w, id) {
   const ex = byId(id);
   const target = p.level + 1 + (w.diff || 0);
   const score = (e) => (e.cats[0] === ex.cats[0] ? 0 : 2) + Math.abs(e.level - target) * 0.8
     - e.muscles.filter((m) => ex.muscles.includes(m)).length * 0.6 + (e.equip === ex.equip ? 0 : 0.3) + (e.loud ? 0.5 : 0);
-  const alts = alternatives(p, w, id);
-  alts.sort((a, b) => score(a) - score(b));
-  return alts[0] || null;
+  return alternatives(p, w, id).sort((a, b) => score(a) - score(b));
+}
+export function bestAlternative(p, w, id) {
+  return rankedAlternatives(p, w, id)[0] || null;
 }
 
 export function buildWorkout(p, idx, A = {}) {
@@ -370,29 +378,47 @@ export function buildWorkout(p, idx, A = {}) {
   }
 
   // Aufwärmen: 30 s je Übung, ohne Pause
+  // Passend zum Trainingstag (Muskelgruppen) plus Zufall, jedes Workout eine neue Mischung.
+  // Reihenfolge: erst Puls hoch (Ausdauer), dann im Stehen, zuletzt am Boden.
+  const wrand = rng(idx * 104729 + 7);
+  const wantG = FOCUS_GROUPS[focus];
+  const fit = (e) => e.muscles.some((m) => wantG.includes(MUSCLE_GROUP[m]));
+  const pickPrep = (pool, n) => pool
+    .map((e) => ({ e, s: (fit(e) ? 2 : 0) + wrand() * 2.2 - (e.loud ? 0.8 : 0) }))
+    .sort((a, b) => b.s - a.s).slice(0, n).map((x) => x.e);
+  const onFloor = (e) => e.keys[0].pose.hip[1] < 60;
   const warmPool = avail.filter((e) => e.phases.includes('warmup'));
-  const warmOrder = ['armCircles', 'stepJacks', 'jumpingJack', 'hipCircles', 'squat', 'torsoTwist', 'crossKneeRaise', 'highKnees', 'shadowBoxing', 'buttKicks', 'birdDog', 'inchworm', 'deadBug', 'gluteBridge', 'fireHydrant', 'bandPullApart', 'calfRaise'].filter((id) => warmPool.some((e) => e.id === id));
-  const warmup = [];
-  // Jedes Workout eine andere Auswahl, aber immer in der Reihenfolge der Liste (erst Stehen, dann Boden)
-  const wi = [];
-  for (let i = 0; i < Math.round((wMin * 60) / 30); i++) wi.push((i + idx * 3) % warmOrder.length);
-  wi.sort((a, b) => a - b).forEach((k) => warmup.push({ id: warmOrder[k], secs: 30 }));
+  const nWarm = Math.round((wMin * 60) / 30);
+  let warmSel = pickPrep(warmPool, nWarm);
+  // Mindestens eine Übung, die den Puls hebt
+  const pulse = (e) => e.muscles.includes('Ausdauer');
+  if (!warmSel.some(pulse)) {
+    const p0 = pickPrep(warmPool.filter(pulse), 1)[0];
+    if (p0) warmSel = [p0, ...warmSel.slice(0, nWarm - 1)];
+  }
+  const ord = (e) => (pulse(e) && !onFloor(e) ? 0 : onFloor(e) ? 2 : 1);
+  const warmup = warmSel.sort((a, b) => ord(a) - ord(b)).map((e) => ({ id: e.id, secs: 30 }));
 
   // Dehnen: 40 s je Übung (beidseitige 60 s mit Seitenwechsel), immer mit Trizeps-Dehnung
-  const coolPool = ['forwardFold', 'quadStretch', 'childPose', 'cobra', 'chestStretch', 'tricepStretch', 'hipFlexorStretch', 'shoulderStretch', 'seatedHamstring', 'lyingTwist'].filter((id) => avail.some((e) => e.id === id));
-  const coolIds = coolPool.length ? coolPool : ['forwardFold'];
+  // Dehnen ebenfalls passend zum Tag plus Zufall; erst im Stehen, dann am Boden
+  const coolAll = avail.filter((e) => e.phases.includes('cooldown'));
+  const coolPool = coolAll.map((e) => e.id);
+  const coolIds = coolPool.length ? pickPrep(coolAll.filter((e) => e.id !== 'tricepStretch'), coolAll.length)
+    .map((e) => e.id) : ['forwardFold'];
   const coolTotal = (cMin + (beginnerLong ? 4 : 0)) * 60;
   const full = (id) => (byId(id).sides ? 60 : 40);
   const hasT = coolPool.includes('tricepStretch');
-  const cool = [];
+  let cool = [];
   let left = coolTotal - (hasT ? full('tricepStretch') : 0);
   for (let i = 0; left > 15 && i < coolIds.length; i++) {
-    const id = coolIds[(i + idx * 2) % coolIds.length];
+    const id = coolIds[i];
     if (id === 'tricepStretch') continue;
     cool.push(id);
     left -= full(id);
   }
-  if (hasT) cool.splice(Math.min(2, cool.length), 0, 'tricepStretch');
+  cool = cool.sort((a, b) => onFloor(byId(a)) - onFloor(byId(b)));
+  // Trizeps-Dehnung im Stehen, also nach den Übungen im Stehen und vor denen am Boden
+  if (hasT) cool.splice(cool.filter((id) => !onFloor(byId(id))).length, 0, 'tricepStretch');
   const cooldown = cool.map((id) => ({ id, secs: full(id) }));
   // Überhang beim letzten Nicht-Trizeps-Eintrag kürzen (Trizeps behält die volle Zeit)
   const over = cooldown.reduce((a, x) => a + x.secs, 0) - coolTotal;
@@ -493,9 +519,9 @@ function makeBlocks(format, base, target, level, work, rest, roundRest, fixN = n
       }
     }
   } else if (format === 'mirror') {
-    for (const n of ns([3, 4, 5, 6, 7, 8, 9, 10, 11, 12])) for (const pass of [1, 2]) {
+    for (const n of ns([3, 4, 5, 6, 7, 8, 9, 10, 11, 12])) for (const pass of maxN < Infinity ? [1, 2, 3] : [1, 2]) {
       const all = [...Array(n).keys()];
-      add({ blocks: [{ idx: all, works: Array(pass).fill(work), rest, setRest, part: 1 }, { idx: [...all].reverse(), works: Array(pass).fill(work), rest, setRest, part: 2 }], blockRest: 0, half: { block: 0, set: pass - 1 } }, n, pass === 2 ? 90 : 0);
+      add({ blocks: [{ idx: all, works: Array(pass).fill(work), rest, setRest, part: 1 }, { idx: [...all].reverse(), works: Array(pass).fill(work), rest, setRest, part: 2 }], blockRest: 0, half: { block: 0, set: pass - 1 } }, n, pass >= 2 ? 90 * (pass - 1) : 0);
     }
   } else {
     const peaks = level === 0 ? PEAKS.slice(0, 2) : PEAKS;
@@ -518,7 +544,7 @@ export function describe(w) {
   const sz = (list) => { const u = [...new Set(list.map((x) => x.idx.length))].sort(); return u.length > 1 ? `mit ${u[0]}–${u[u.length - 1]}` : `à ${u[0]}`; };
   if (w.format === 'split') { const G = b.length / 2; const S = b[0].works.length; return `${G} ${G === 1 ? 'Block' : 'Blöcke'} ${sz(b)} Übungen × ${S} ${S === 1 ? 'Satz' : 'Sätze'}, nach der Halbzeit nochmal`; }
   if (w.format === 'many') return `${b.length} Blöcke ${sz(b)} Übungen × ${b[0].works.length} Sätze`;
-  if (w.format === 'mirror') return `${n} Übungen ${b[0].works.length > 1 ? '2× ' : ''}vorwärts, nach der Halbzeit rückwärts`;
+  if (w.format === 'mirror') return `${n} Übungen ${b[0].works.length > 1 ? b[0].works.length + '× ' : ''}vorwärts, nach der Halbzeit rückwärts`;
   if (w.format === 'pyramid') return `Zeit-Pyramide ${b[0].works.join('-')} s${b.length > 1 ? `, ${b.length} Durchgänge` : ''}`;
   return `${b.length} Blöcke × ${b[0].works.length} Sätze`;
 }

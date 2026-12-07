@@ -216,9 +216,9 @@ export const EXERCISES2 = [
     ),
   },
   {
-    id: 'dbRdl', name: 'Rumänisches Kreuzheben', equip: 'db', level: 2,
-    muscles: ['hintere Oberschenkel', 'Po', 'unterer Rücken'], phases: ['main'], stress: ['back'], db: true, grip: 'z', griff: 'Obergriff: Hanteln quer, Handflächen zeigen zu den Oberschenkeln',
-    tips: ['Knie leicht gebeugt, Rücken gerade', 'Hüfte weit nach hinten schieben', 'Hanteln eng an den Beinen entlang', 'Bis Mitte Schienbein, dann Po anspannen'],
+    id: 'dbRdl', name: 'Rumänisches Kreuzheben', equip: 'db', level: 1,
+    muscles: ['hintere Oberschenkel', 'Po', 'unterer Rücken', 'Rücken'], phases: ['main'], stress: ['back'], db: true, grip: 'z', griff: 'Obergriff: Hanteln quer, Handflächen zeigen zu den Oberschenkeln',
+    tips: ['Leichtes Gewicht wählen und erst die Technik lernen', 'Knie leicht gebeugt, Rücken bleibt die ganze Zeit gerade, niemals rund', 'Hüfte weit nach hinten schieben, Hanteln eng an den Beinen entlang', 'Nur so tief, wie der Rücken gerade bleibt (etwa Mitte Schienbein), dann Po anspannen und hoch'],
     view: 'side', cycle: 2800,
     keys: two(
       ST({ aL: { h: [5, 84] }, aR: { h: [8, 84] } }),
@@ -629,7 +629,7 @@ export const CATS2 = {
   floorPress: ['push'], floorFly: ['push'], lateralRaise: ['push'], frontRaise: ['push'], overheadTricep: ['push'], kickback: ['push'], bandPress: ['push'],
   reverseSnowAngel: ['pull'], tableRow: ['pull'], chinup: ['pull'], negativePullup: ['pull'], hammerCurl: ['pull'], reverseFly: ['pull'],
   bandRow: ['pull'], bandPullApart: ['pull'], bandCurl: ['pull'],
-  gobletSquat: ['legs'], dbRdl: ['legs'], dbLunge: ['legs'], sumoSquat: ['legs'], reverseLunge: ['legs'], sideLunge: ['legs'],
+  gobletSquat: ['legs'], dbRdl: ['legs', 'pull'], dbLunge: ['legs'], sumoSquat: ['legs'], reverseLunge: ['legs'], sideLunge: ['legs'],
   wallSit: ['legs'], stepUp: ['legs'], bulgarianSplitSquat: ['legs'], donkeyKick: ['legs'], fireHydrant: ['legs'],
   jumpSquat: ['legs', 'cardio'],
   hangingKneeRaise: ['core'], bicycleCrunch: ['core'], russianTwist: ['core'], flutterKicks: ['core'], deadBug: ['core'],

@@ -1,10 +1,10 @@
 // HomeForm – App (Onboarding, Test, Plan, Player, Anpassung, Joker, Streak, Sicherung, Material)
 import { Figure, enableRotate, canTop } from './figure.js';
-import { EXERCISES, byId, EQUIP_LABEL, PHASE_LABEL } from './exercises.js';
+import { EXERCISES, byId, EQUIP_LABEL, PHASE_LABEL, MUSCLE_GROUP } from './exercises.js';
 import {
   LEVELS, TAKT, MINUTES, FOCUS_LABEL, effDays, splitFor, splitName,
   buildWorkout, timeline, totalSecs, alternatives, bestAlternative,
-  describe, stepLabel, FORMAT_LABEL, FORMAT_INFO, continueIdx,
+  describe, stepLabel, FORMAT_LABEL, FORMAT_INFO, continueIdx, rankedAlternatives,
   migrateProfile, allocate, adjWeights, itemLabel, dbItems, dbText, materials, trainedMuscles,
 } from './plan.js';
 import {
@@ -38,11 +38,16 @@ const TESTS = {
 
 // ---------- Speicher ----------
 const load = () => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; } };
-const DEFAULTS = () => ({ profile: null, settings: { sound: true, vibrate: true, askTime: true }, tests: [], history: [], planIdx: 0, current: null, jokers: null, skips: [], adapt: { vol: 0, diff: 0, w: {}, run: 0 } });
+const DEFAULTS = () => ({ profile: null, settings: { sound: true, vibrate: true, askTime: true, volume: 100 }, tests: [], history: [], planIdx: 0, current: null, jokers: null, skips: [], adapt: { vol: 0, diff: 0, w: {}, run: 0 } });
 const S = Object.assign(DEFAULTS(), load());
 migrateProfile(S.profile);
 if (S.settings.askTime === undefined) S.settings.askTime = true;
+if (S.settings.volume === undefined) S.settings.volume = 100;
 const save = () => localStorage.setItem(KEY, JSON.stringify(S));
+
+// ---------- Muskelgruppen für den Filter in der Übungsübersicht ----------
+const MUSCLE_GROUPS = ['Brust', 'Rücken', 'Schultern', 'Bizeps', 'Trizeps', 'Unterarme', 'Bauch', 'Po', 'Oberschenkel', 'Waden', 'Hüfte', 'Ausdauer'];
+const LIB = { f: 'all', m: '' };
 
 // ---------- Hilfen ----------
 const $ = (s, r = document) => r.querySelector(s);
@@ -127,26 +132,43 @@ const Sound = {
     // iOS: "ambient" mischt sich mit Spotify statt die Musik zu stoppen
     try { if (navigator.audioSession) navigator.audioSession.type = 'ambient'; } catch {}
     const C = window.AudioContext || window.webkitAudioContext;
-    if (C) this.ctx = new C();
+    if (!C) return;
+    this.ctx = new C();
+    // Kompressor + Nachverstärkung: so laut wie möglich, ohne zu verzerren
+    const comp = this.ctx.createDynamicsCompressor();
+    comp.threshold.value = -24; comp.knee.value = 6; comp.ratio.value = 12; comp.attack.value = 0.002; comp.release.value = 0.1;
+    this.out = this.ctx.createGain();
+    this.out.gain.value = 2.4;
+    comp.connect(this.out).connect(this.ctx.destination);
+    this.bus = comp;
   },
-  beep(f = 880, d = 0.12, vol = 0.22) {
+  // Lautstärke aus dem Profil: 0–100 %
+  beep(f = 880, d = 0.14) {
     if (!S.settings.sound) return;
     this.init();
     const c = this.ctx;
     if (!c) return;
     if (c.state === 'suspended') c.resume();
-    const o = c.createOscillator(), g = c.createGain(), t = c.currentTime;
-    o.type = 'sine'; o.frequency.value = f;
+    const vol = (S.settings.volume ?? 100) / 100;
+    if (vol <= 0) return;
+    const t = c.currentTime, g = c.createGain();
+    // Grundton + Obertöne (Rechteck leiser beigemischt) klingen durchdringender als ein reiner Sinus
+    for (const [type, mul, lvl] of [['sine', 1, 1], ['square', 1, 0.35], ['sine', 2, 0.3]]) {
+      const o = c.createOscillator(), og = c.createGain();
+      o.type = type; o.frequency.value = f * mul; og.gain.value = lvl;
+      o.connect(og).connect(g);
+      o.start(t); o.stop(t + d + 0.03);
+    }
     g.gain.setValueAtTime(0.0001, t);
-    g.gain.linearRampToValueAtTime(vol, t + 0.01);
+    g.gain.linearRampToValueAtTime(vol, t + 0.008);
+    g.gain.setValueAtTime(vol, t + d * 0.6);
     g.gain.exponentialRampToValueAtTime(0.0001, t + d);
-    o.connect(g).connect(c.destination);
-    o.start(t); o.stop(t + d + 0.03);
+    g.connect(this.bus);
   },
-  tick() { this.beep(660, 0.12); Vib.buzz(60); },
-  go() { this.beep(990, 0.35); Vib.buzz(180); },
-  side() { this.beep(880, 0.12); setTimeout(() => this.beep(880, 0.12), 180); Vib.buzz([90, 80, 90]); },
-  done() { this.beep(990, 0.18); setTimeout(() => this.beep(1320, 0.4), 200); Vib.buzz([200, 100, 200]); },
+  tick() { this.beep(880, 0.14); Vib.buzz(60); },
+  go() { this.beep(1175, 0.4); Vib.buzz(180); },
+  side() { this.beep(988, 0.14); setTimeout(() => this.beep(988, 0.14), 190); Vib.buzz([90, 80, 90]); },
+  done() { this.beep(1175, 0.2); setTimeout(() => this.beep(1568, 0.45), 220); Vib.buzz([200, 100, 200]); },
 };
 const Vib = { buzz(p) { if (S.settings.vibrate && navigator.vibrate) navigator.vibrate(p); } };
 const Wake = {
@@ -630,7 +652,7 @@ function exRow(id, sub, actions = '') {
     </button>${actions}</div>`;
 }
 
-function showPreview() {
+function showPreview(keep = false) {
   const w = currentWorkout();
   const mins = Math.round(totalSecs(w) / 60);
   const warm = group(w.warmup).map((x) => exRow(x.id, `${x.secs} s`)).join('');
@@ -678,7 +700,7 @@ function showPreview() {
       <div class="note small"><b>${describe(w)}.</b> ${FORMAT_INFO[w.format]} Zur Halbzeit gibt es 1 Minute Pause.</div>
       <section class="stack"><h3>Aufwärmen <span class="muted small">≈ ${Math.round(w.warmup.reduce((a, x) => a + x.secs, 0) / 60)} Min.</span></h3>${warm}</section>
       <section class="stack"><h3>Workout <span class="muted small">${sub}</span></h3>${main}
-        <p class="small muted">Mit ⇄ tauschst du eine Übung gegen eine ähnliche.</p></section>
+        <p class="small muted">Mit ⇄ kommt sofort eine ähnliche Übung, nochmal tippen bringt die nächste.</p></section>
       <section class="stack"><h3>Dehnen <span class="muted small">≈ ${Math.round(w.cooldown.reduce((a, x) => a + x.secs, 0) / 60)} Min.</span></h3>${cool}</section>
     </div>
     <div class="footer"><div><button class="btn" data-act="next">Workout starten</button>${otherTime}</div></div>`,
@@ -687,9 +709,9 @@ function showPreview() {
     next: startFlow,
     time: () => showTimeAsk(false),
     info: (id) => showExercise(id),
-    swap: (id) => showSwap(id, () => showPreview()),
+    swap: (id) => { if (swapNext(id)) showPreview(true); },
     strike: (id) => showStrike(id),
-  });
+  }, { keepScroll: keep });
 }
 
 // Übung tauschen und Hanteln neu zuteilen. Läuft das Workout schon, bleibt die verstellbare Hantel auf ihrem Gewicht.
@@ -724,26 +746,34 @@ function showStrike(id) {
   });
 }
 
-function showSwap(id, after) {
-  const w = currentWorkout();
-  const alts = alternatives(S.profile, w, id);
-  const list = alts.length
-    ? alts.map((e) => `<button class="exrow-main swapopt" data-act="pick" data-v="${e.id}">${fig(e.id, 'mini')}<span><span class="t">${e.name}</span><span class="d">${e.muscles.slice(0, 2).join(', ')}${e.equip !== 'none' ? ' · ' + EQUIP_LABEL[e.equip] : ''}</span></span></button>`).join('')
-    : '<p class="muted">Für diese Übung gibt es mit deinen Geräten gerade keine Alternative. </p>';
-  openModal(`
-    <div class="stack-lg">
-      <div class="row spread"><h2>${byId(id).name} tauschen</h2><button class="back" data-act="close" aria-label="Schließen">✕</button></div>
-      <div class="stack">${list}</div>
-    </div>`,
-  {
-    close: closeModal,
-    pick: (nid) => {
-      replaceEx(w, id, nid);
-      save();
-      closeModal();
-      after(nid);
-    },
-  });
+// Tauschen per Tipp: ähnlichste Übung kommt sofort, jeder weitere Tipp bringt die nächste Alternative.
+// Nach der letzten Alternative kommt wieder die ursprüngliche Übung.
+function swapNext(id) {
+  const w = PL ? PL.w : currentWorkout();
+  w.swaps = w.swaps || {};
+  const st = w.swaps[id] || { orig: id, list: rankedAlternatives(S.profile, w, id).map((e) => e.id), pos: -1 };
+  const cycle = [...st.list, st.orig];
+  let nid = null;
+  for (let k = 1; k <= cycle.length; k++) {
+    const c = cycle[(st.pos + k) % cycle.length];
+    if (c === id || (c !== st.orig && w.main.includes(c))) continue;
+    nid = c; st.pos = (st.pos + k) % cycle.length; break;
+  }
+  if (!nid) { toast('Mit deinen Geräten gibt es gerade keine Alternative.'); return null; }
+  delete w.swaps[id];
+  w.swaps[nid] = st;
+  replaceEx(w, id, nid);
+  save();
+  toast(`Getauscht: ${byId(nid).name}`);
+  return nid;
+}
+function toast(msg) {
+  let t = document.getElementById('toast');
+  if (!t) { t = document.createElement('div'); t.id = 'toast'; t.className = 'toast'; document.body.appendChild(t); }
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(toast.h);
+  toast.h = setTimeout(() => t.classList.remove('show'), 1800);
 }
 
 // =====================================================================
@@ -875,14 +905,9 @@ function renderPlayer() {
     prev: () => playerStep(Math.max(0, PL.i - (PL.steps[PL.i].secs - PL.left < 2 && PL.i > 0 ? 1 : 0))),
     skip: () => playerStep(PL.i + 1),
     swap: () => {
-      const was = PL.paused;
-      PL.paused = true;
-      showSwap(id, () => {
-        PL.steps = timeline(PL.w);
-        PL.paused = was;
-        renderPlayer();
-        startTick();
-      });
+      if (!swapNext(id)) return;
+      PL.steps = timeline(PL.w);
+      renderPlayer();
     },
   });
   if (PL.paused) document.querySelectorAll('.pfig .figbox').forEach((f) => f._fig?.setPaused(true));
@@ -974,20 +999,29 @@ const TABS = {
       </div>`, { retest: startRetest, start: startFlow, preview: showPreview, time: () => showTimeAsk(false), block: () => showBlock() }, { tab: 'home' });
   },
 
-  library(filter = 'all') {
-    const list = EXERCISES.filter((e) => filter === 'all' || e.phases.includes(filter) || e.equip === filter || e.needs === filter);
+  library(filter = LIB.f) {
+    LIB.f = filter;
+    const m = LIB.m;
+    // Muskelfilter: alle Übungen, die die Gruppe trainieren; Hauptmuskel (erste Stelle) zuerst
+    const rank = (e) => { const i = e.muscles.findIndex((x) => MUSCLE_GROUP[x] === m); return i < 0 ? -1 : i === 0 ? 0 : 1; };
+    let list = EXERCISES.filter((e) => filter === 'all' || e.phases.includes(filter) || e.equip === filter || e.needs === filter);
+    if (m) list = list.filter((e) => rank(e) >= 0).sort((a, b) => rank(a) - rank(b));
     const f = (k, t) => `<button class="chip ${filter === k ? 'on' : ''}" data-act="filter" data-v="${k}">${t}</button>`;
     render(`
       <div class="stack-lg">
         <div class="stack"><h1>Übungen</h1><p class="muted small">${EXERCISES.length} Übungen, alle animiert. Tipp eine Übung an, um sie aus allen Winkeln zu sehen.</p></div>
         <div class="chips">${f('all', 'Alle')}${f('warmup', 'Aufwärmen')}${f('main', 'Workout')}${f('cooldown', 'Dehnen')}${f('db', 'Kurzhanteln')}${f('bar', 'Stange')}${f('box', 'Kiste')}</div>
+        <select class="sel wide" data-chg="muscle" aria-label="Nach Muskel filtern">
+          <option value="">Alle Muskeln</option>${MUSCLE_GROUPS.map((g) => `<option value="${g}" ${m === g ? 'selected' : ''}>${g}</option>`).join('')}
+        </select>
+        ${m ? `<p class="small muted">${list.length} Übungen für ${m}${list.length ? ', Hauptmuskel zuerst' : ''}.</p>` : ''}
         <div class="grid">${list.map((e) => `
           <button class="excard" data-act="open" data-v="${e.id}">
             ${fig(e.id, '')}
             <div class="t">${e.name}</div><div class="d">${e.muscles.join(', ')}</div>
           </button>`).join('')}</div>
       </div>`,
-    { filter: (v) => TABS.library(v), open: (v) => showExercise(v) }, { tab: 'library', keepScroll: filter !== 'all' });
+    { filter: (v) => TABS.library(v), muscle: (_, v) => { LIB.m = v; TABS.library(); }, open: (v) => showExercise(v) }, { tab: 'library', keepScroll: filter !== 'all' || !!m });
   },
 
   profile() {
@@ -1028,6 +1062,8 @@ const TABS = {
         <div class="card stack"><h3>Testergebnisse</h3><div>${hist}</div>
           <button class="btn ghost" data-act="retest">Test wiederholen</button></div>
         <div class="card">${sw('sound', 'Pieptöne')}${sw('vibrate', 'Vibration')}${sw('askTime', 'Vor dem Start nach der Dauer fragen')}
+          ${S.settings.sound ? `<div class="stack" style="margin-top:8px"><div class="row spread small"><span>Lautstärke</span><b id="volv">${S.settings.volume} %</b></div>
+            <input type="range" class="range" min="10" max="100" step="10" value="${S.settings.volume}" data-chg="vol" aria-label="Lautstärke"></div>` : ''}
           <button class="btn ghost" data-act="sound" style="margin-top:8px">🔊 Ton testen</button></div>
         ${(p.excluded || []).length ? `<div class="card stack"><h3>Ausgeschlossene Übungen</h3>
           ${p.excluded.map((x) => `<div class="stat"><span>${byId(x)?.name || x}</span><button class="link" data-act="allow" data-v="${x}" style="color:var(--accent)">Wieder erlauben</button></div>`).join('')}</div>` : ''}
@@ -1039,13 +1075,14 @@ const TABS = {
           <button class="btn ghost" data-act="redo">Plan neu einrichten</button>
           <button class="btn danger" data-act="reset">Alle Daten löschen</button>
         </div>
-        <p class="small muted" style="text-align:center">HomeForm · Version 1.2</p>
+        <p class="small muted" style="text-align:center">HomeForm · Version 1.3</p>
       </div>`,
     {
       retest: startRetest,
       equip: showEquipEdit,
       week: showWeekEdit,
       sound: () => Sound.done(),
+      vol: (_, v) => { S.settings.volume = +v; save(); const e = document.getElementById('volv'); if (e) e.textContent = v + ' %'; Sound.go(); },
       history: showHistory,
       allow: (x) => { p.excluded = p.excluded.filter((y) => y !== x); save(); TABS.profile(); },
       export: exportData,

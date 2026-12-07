@@ -210,6 +210,17 @@ export const EXERCISES4 = [
     ),
   },
   {
+    id: 'dbSideBend', name: 'Seitbeugen mit Hantel', equip: 'db', level: 1,
+    muscles: ['seitlicher Bauch', 'unterer Rücken'], phases: ['main'], stress: ['back'], db: 'R', dbN: 1, sides: true, grip: 'z',
+    griff: 'Eine Hantel seitlich am Körper, Handfläche zeigt zum Bein',
+    tips: ['Aufrecht stehen, Hantel in einer Hand, die andere Hand an der Hüfte', 'Langsam zur Hantelseite beugen, die Hantel gleitet am Bein entlang nach unten', 'Nur zur Seite, nicht nach vorn kippen, Hüfte bleibt ruhig', 'Mit der gegenüberliegenden Rumpfseite zurück nach oben ziehen; nach der Hälfte Seite wechseln'],
+    view: 'front', cycle: 2800, box: { y0: -4 },
+    keys: two(
+      FS({ torso: -6, aR: { h: [26, 0], str: true }, aL: { h: [-24, 94], z: 4, kp: [-44, 112], kpz: 0 } }),
+      FS({ torso: 26, head: -6, aR: { h: [30, 0], str: true }, aL: { h: [-24, 94], z: 4, kp: [-44, 112], kpz: 0 } }),
+    ),
+  },
+  {
     id: 'skullCrusher', name: 'Skull Crusher', equip: 'db', level: 2,
     muscles: ['Trizeps'], phases: ['main'], stress: ['shoulder'], db: true, grip: 'xs', hot: ['ua'],
     griff: 'Neutraler Griff: Handflächen zeigen zueinander',
@@ -313,6 +324,6 @@ export const EXERCISES4 = [
 export const CATS4 = {
   wristCurl: ['fore'], reverseWristCurl: ['fore'], zottmanCurl: ['pull', 'fore'], deadHang: ['fore'], farmersWalk: ['fore'],
   stepJacks: ['cardio'], speedSquat: ['cardio', 'legs'], crossKneeRaise: ['cardio', 'core'], lateralShuffle: ['cardio'], jumpRope: ['cardio'], jumpLunge: ['cardio', 'legs'],
-  pushupHold: ['push'], negativePushup: ['push'], oneArmOverheadTricep: ['push'], skullCrusher: ['push'],
+  pushupHold: ['push'], negativePushup: ['push'], oneArmOverheadTricep: ['push'], dbSideBend: ['core', 'pull'], skullCrusher: ['push'],
   benchPress: ['push'], benchFly: ['push'], benchSkullCrusher: ['push'], benchPullover: ['pull'], oneArmRowBench: ['pull'], hipThrust: ['legs'], boxStepUp: ['legs'],
 };

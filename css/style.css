@@ -294,3 +294,7 @@ select.sel { background: var(--surface); color: var(--text); border: 1px solid v
 .row > .btn { flex: 1; }
 /* Prozent im Player */
 .pct { min-width: 44px; text-align: right; font-weight: 800; font-size: 14px; font-variant-numeric: tabular-nums; color: var(--accent); }
+input.range { width: 100%; accent-color: var(--accent); height: 28px; }
+.toast { position: fixed; left: 50%; bottom: 96px; transform: translate(-50%, 20px); background: var(--card, #222); color: var(--text, #fff); border: 1px solid rgba(255,255,255,.15); padding: 10px 16px; border-radius: 12px; font-size: 14px; opacity: 0; pointer-events: none; transition: opacity .2s, transform .2s; z-index: 50; max-width: 90vw; text-align: center; }
+.toast.show { opacity: 1; transform: translate(-50%, 0); }
+select.sel.wide { width: 100%; }

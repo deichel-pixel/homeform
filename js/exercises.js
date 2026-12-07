@@ -1,7 +1,8 @@
-// HomeForm – Übungen (23 hier, 57 in exercises2.js, 12 in exercises3.js, 22 in exercises4.js = 114)
+// HomeForm – Übungen (23 hier, 57 in exercises2.js, 12 in exercises3.js, 23 in exercises4.js, 30 in exercises5.js = 145)
 import { EXERCISES2, CATS2 } from './exercises2.js';
 import { EXERCISES3, CATS3 } from './exercises3.js';
 import { EXERCISES4, CATS4 } from './exercises4.js';
+import { EXERCISES5, CATS5 } from './exercises5.js';
 // equip: none | db (Kurzhanteln) | bar (Klimmzugstange) | band
 // phases: warmup | main | cooldown
 // stress: Gelenke, die stark belastet werden (für Beschwerden-Filter): knee | back | shoulder | wrist
@@ -288,6 +289,7 @@ export const EXERCISES = [
   ...EXERCISES2,
   ...EXERCISES3,
   ...EXERCISES4,
+  ...EXERCISES5,
 ];
 
 // Kategorien für den Planer: legs | push | pull | core | cardio
@@ -301,6 +303,7 @@ const CATS = {
   ...CATS2,
   ...CATS3,
   ...CATS4,
+  ...CATS5,
 };
 // Mit Sprüngen (laut für Nachbarn): der Planer nimmt sie seltener
 const LOUD = ['jumpingJack', 'highKnees', 'burpee', 'skaters', 'buttKicks', 'plankJacks', 'jumpSquat'];
@@ -317,3 +320,16 @@ export const byId = (id) => MAP[id];
 
 export const EQUIP_LABEL = { none: 'Ohne Geräte', db: 'Kurzhanteln', bar: 'Klimmzugstange', band: 'Widerstandsband' };
 export const PHASE_LABEL = { warmup: 'Aufwärmen', main: 'Workout', cooldown: 'Dehnen' };
+
+// Muskel -> Muskelgruppe (Filter in der Übersicht, Aufwärmen/Dehnen passend zum Tag)
+export const MUSCLE_GROUP = {
+  Brust: 'Brust', 'obere Brust': 'Brust',
+  Rücken: 'Rücken', 'unterer Rücken': 'Rücken', 'oberer Rücken': 'Rücken',
+  Schultern: 'Schultern', 'hintere Schultern': 'Schultern', 'vordere Schultern': 'Schultern', 'seitliche Schultern': 'Schultern',
+  Bizeps: 'Bizeps', Trizeps: 'Trizeps',
+  Unterarme: 'Unterarme', Griffkraft: 'Unterarme', 'Handgelenk-Strecker': 'Unterarme',
+  Core: 'Bauch', Bauch: 'Bauch', 'unterer Bauch': 'Bauch', 'seitlicher Bauch': 'Bauch', Rumpf: 'Bauch',
+  Po: 'Po', 'seitlicher Po': 'Po',
+  Beine: 'Oberschenkel', 'hintere Oberschenkel': 'Oberschenkel', 'vordere Oberschenkel': 'Oberschenkel', Innenschenkel: 'Oberschenkel',
+  Waden: 'Waden', Hüfte: 'Hüfte', Hüftbeuger: 'Hüfte', Ausdauer: 'Ausdauer',
+};
