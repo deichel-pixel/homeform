@@ -48,6 +48,7 @@ const save = () => localStorage.setItem(KEY, JSON.stringify(S));
 // ---------- Muskelgruppen für den Filter in der Übungsübersicht ----------
 const MUSCLE_GROUPS = ['Brust', 'Rücken', 'Schultern', 'Bizeps', 'Trizeps', 'Unterarme', 'Bauch', 'Po', 'Oberschenkel', 'Waden', 'Hüfte', 'Ausdauer'];
 const LIB = { f: 'all', m: '' };
+const DISCLAIMER = 'Hinweis: HomeForm ersetzt keine ärztliche Beratung. Bei Schmerzen, Verletzungen oder Erkrankungen sprich vor dem Training mit einer Ärztin oder einem Arzt. Training auf eigene Gefahr.';
 
 // ---------- Hilfen ----------
 const $ = (s, r = document) => r.querySelector(s);
@@ -286,6 +287,7 @@ const OBS = {
         <h1 style="font-size:36px;margin-top:6px">Dein Training.<br>Zuhause.</h1></div>
         ${fig('jumpingJack')}
         <p class="muted">In wenigen Minuten zu deinem Plan: ein paar Fragen und ein kurzer Fitnesstest, damit die Workouts genau zu dir passen.</p>
+        <p class="small muted">${DISCLAIMER}</p>
       </div>
       ${footer('Los geht’s')}`, { next: obNext() });
   },
@@ -1075,7 +1077,8 @@ const TABS = {
           <button class="btn ghost" data-act="redo">Plan neu einrichten</button>
           <button class="btn danger" data-act="reset">Alle Daten löschen</button>
         </div>
-        <p class="small muted" style="text-align:center">HomeForm · Version 1.3</p>
+        <p class="small muted" style="text-align:center">${DISCLAIMER}</p>
+        <p class="small muted" style="text-align:center">HomeForm · Version 1.3 · © 2026 deichel-pixel</p>
       </div>`,
     {
       retest: startRetest,
