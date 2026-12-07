@@ -3,7 +3,7 @@ import { EXERCISES, byId } from './exercises.js';
 
 export const LEVELS = ['Anfänger', 'Mittel', 'Fortgeschritten'];
 export const TAKT = [[30, 20], [40, 20], [40, 15]];
-export const MINUTES = { 20: [3, 14, 3], 30: [4, 22, 4], 45: [5, 35, 5], 60: [6, 48, 6] };
+export const MINUTES = { 10: [2, 6, 2], 15: [2, 10, 3], 20: [3, 14, 3], 30: [4, 22, 4], 45: [5, 35, 5], 60: [6, 48, 6] };
 
 export const effDays = (p) => Math.max(1, Math.min(p.days, 7 - p.blocked.length));
 
@@ -17,6 +17,25 @@ export function splitFor(n) {
     5: ['Push', 'Pull', 'Beine', 'Cardio', 'Fullbody'],
     6: ['Push', 'Pull', 'Beine', 'Cardio', 'Oberkörper', 'Fullbody'],
   }[n];
+}
+// Nach einer Änderung der Wochenaufteilung: Planindex so wählen, dass es nach dem zuletzt trainierten
+// Bereich sinnvoll weitergeht. Gibt es den Tag auch im neuen Plan, kommt der danach; sonst der erste Tag,
+// der andere Muskeln trainiert. idx bleibt dabei ≥ dem bisherigen Index (Formate laufen weiter).
+const REGION = { full: ['up', 'low'], upper: ['up'], push: ['up'], pull: ['up'], lower: ['low'], legs: ['low'], cardio: [] };
+export function continueIdx(idx, lastName, seq) {
+  let pos = 0;
+  if (lastName) {
+    const same = seq.indexOf(lastName);
+    if (same >= 0) pos = (same + 1) % seq.length;
+    else {
+      const last = REGION[focusOf(lastName)];
+      const free = seq.findIndex((n) => !REGION[focusOf(n)].some((r) => last.includes(r)));
+      pos = free >= 0 ? free : 0;
+    }
+  }
+  let i = idx;
+  while (i % seq.length !== pos) i++;
+  return i;
 }
 export function splitName(n) {
   if (n <= 3) return 'Ganzkörper';
@@ -310,7 +329,7 @@ export function buildWorkout(p, idx, A = {}) {
   const rest = Math.max(10, r5(TAKT[p.level][1] * (1 - 0.1 * vol)));
   const [wMin, mMin, cMin] = MINUTES[p.minutes];
   const beginnerLong = p.level === 0 && p.minutes >= 45;
-  const base = p.minutes <= 30 ? 6 : 8;
+  const base = p.minutes <= 10 ? 3 : p.minutes <= 15 ? 4 : p.minutes <= 30 ? 6 : 8;
   const roundRest = 30; // Pause zwischen Blöcken bzw. Runden; 1 Minute gibt es nur zur Halbzeit
   const mainMin = beginnerLong ? mMin - 4 : mMin;
   const rand = rng(idx * 7919 + 17);
@@ -456,22 +475,25 @@ function makeBlocks(format, base, target, level, work, rest, roundRest, fixN = n
       for (let r = 2; r <= 8; r++) add({ blocks: [{ idx: all, works: Array(r).fill(work), rest, setRest: roundRest }], blockRest: 0, half: { block: 0, set: Math.round(r / 2) - 1 } }, n);
     }
   } else if (format === 'split' || format === 'many') {
-    for (const n of ns(format === 'split' ? [3, 4, 5, 6, 7, 8, 9, 10, 11, 12] : [6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24])) {
+    for (const n of ns(format === 'split' ? [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12] : [3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24])) {
       const groups = chunks(n, 3);
       const mk = (idx, part, S = 2) => ({ idx, works: Array(S).fill(work), rest, setRest, part });
       if (format === 'split') {
-        const blocks = [...groups.map((g) => mk(g, 1)), ...groups.map((g) => mk(g, 2))];
-        add({ blocks, blockRest: roundRest, half: { block: groups.length - 1, set: 1 } }, n);
+        // Sehr kurze Workouts (≤ 8 Min. Hauptteil) dürfen 1 Satz pro Hälfte haben
+        for (const S of target <= 480 ? [1, 2] : [2]) {
+          const blocks = [...groups.map((g) => mk(g, 1, S)), ...groups.map((g) => mk(g, 2, S))];
+          add({ blocks, blockRest: roundRest, half: { block: groups.length - 1, set: S - 1 } }, n);
+        }
       } else {
         const h = Math.ceil(groups.length / 2);
         for (const S of maxN < Infinity ? [2, 3, 4] : [2]) {
           const blocks = groups.map((g, i) => mk(g, i < h ? 1 : 2, S));
-          add({ blocks, blockRest: roundRest, half: groups.length > 1 ? { block: h - 1, set: S - 1 } : null }, n);
+          add({ blocks, blockRest: roundRest, half: groups.length > 1 ? { block: h - 1, set: S - 1 } : { block: 0, set: Math.floor((S - 1) / 2) } }, n);
         }
       }
     }
   } else if (format === 'mirror') {
-    for (const n of ns([5, 6, 7, 8, 9, 10, 11, 12])) for (const pass of [1, 2]) {
+    for (const n of ns([3, 4, 5, 6, 7, 8, 9, 10, 11, 12])) for (const pass of [1, 2]) {
       const all = [...Array(n).keys()];
       add({ blocks: [{ idx: all, works: Array(pass).fill(work), rest, setRest, part: 1 }, { idx: [...all].reverse(), works: Array(pass).fill(work), rest, setRest, part: 2 }], blockRest: 0, half: { block: 0, set: pass - 1 } }, n, pass === 2 ? 90 : 0);
     }
@@ -494,7 +516,7 @@ export function describe(w) {
   const b = w.blocks, n = w.main.length;
   if (w.format === 'circuit') return `Zirkel: ${n} Übungen × ${b[0].works.length} Runden`;
   const sz = (list) => { const u = [...new Set(list.map((x) => x.idx.length))].sort(); return u.length > 1 ? `mit ${u[0]}–${u[u.length - 1]}` : `à ${u[0]}`; };
-  if (w.format === 'split') { const G = b.length / 2; return `${G} ${G === 1 ? 'Block' : 'Blöcke'} ${sz(b)} Übungen × 2 Sätze, nach der Halbzeit nochmal`; }
+  if (w.format === 'split') { const G = b.length / 2; const S = b[0].works.length; return `${G} ${G === 1 ? 'Block' : 'Blöcke'} ${sz(b)} Übungen × ${S} ${S === 1 ? 'Satz' : 'Sätze'}, nach der Halbzeit nochmal`; }
   if (w.format === 'many') return `${b.length} Blöcke ${sz(b)} Übungen × ${b[0].works.length} Sätze`;
   if (w.format === 'mirror') return `${n} Übungen ${b[0].works.length > 1 ? '2× ' : ''}vorwärts, nach der Halbzeit rückwärts`;
   if (w.format === 'pyramid') return `Zeit-Pyramide ${b[0].works.join('-')} s${b.length > 1 ? `, ${b.length} Durchgänge` : ''}`;

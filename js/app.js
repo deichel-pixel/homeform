@@ -4,7 +4,7 @@ import { EXERCISES, byId, EQUIP_LABEL, PHASE_LABEL } from './exercises.js';
 import {
   LEVELS, TAKT, MINUTES, FOCUS_LABEL, effDays, splitFor, splitName,
   buildWorkout, timeline, totalSecs, alternatives, bestAlternative,
-  describe, stepLabel, FORMAT_LABEL, FORMAT_INFO,
+  describe, stepLabel, FORMAT_LABEL, FORMAT_INFO, continueIdx,
   migrateProfile, allocate, adjWeights, itemLabel, dbItems, dbText, materials, trainedMuscles,
 } from './plan.js';
 import {
@@ -38,9 +38,10 @@ const TESTS = {
 
 // ---------- Speicher ----------
 const load = () => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; } };
-const DEFAULTS = () => ({ profile: null, settings: { sound: true, vibrate: true }, tests: [], history: [], planIdx: 0, current: null, jokers: null, skips: [], adapt: { vol: 0, diff: 0, w: {}, run: 0 } });
+const DEFAULTS = () => ({ profile: null, settings: { sound: true, vibrate: true, askTime: true }, tests: [], history: [], planIdx: 0, current: null, jokers: null, skips: [], adapt: { vol: 0, diff: 0, w: {}, run: 0 } });
 const S = Object.assign(DEFAULTS(), load());
 migrateProfile(S.profile);
+if (S.settings.askTime === undefined) S.settings.askTime = true;
 const save = () => localStorage.setItem(KEY, JSON.stringify(S));
 
 // ---------- Hilfen ----------
@@ -328,7 +329,7 @@ const OBS = {
       <div class="stack-lg">
         <div class="stack"><h2>Wie lange soll ein Workout dauern?</h2>
         <p class="muted">Aufwärmen und Dehnen sind schon mit drin.</p></div>
-        <div class="seg">${Object.keys(MINUTES).map((k) => `<button class="chip ${D.minutes == k ? 'on' : ''}" data-act="pick" data-v="${k}"><b style="font-size:20px">${k}</b><br><span class="small">Min.</span></button>`).join('')}</div>
+        ${minuteChips(D.minutes)}
         <div class="card">
           <div class="stat"><span>Aufwärmen</span><b>≈ ${m[0]} Min.</b></div>
           <div class="stat"><span>Workout</span><b>≈ ${m[1]} Min.</b></div>
@@ -548,13 +549,56 @@ function finish(level) {
 // =====================================================================
 // Plan & aktuelles Workout
 // =====================================================================
+// Dauer-Auswahl (Einrichtung, Profil, Start-Fenster)
+const minuteChips = (sel, act = 'pick') => `<div class="seg six">${Object.keys(MINUTES).map((k) => `<button class="chip ${sel == k ? 'on' : ''}" data-act="${act}" data-v="${k}"><b style="font-size:20px">${k}</b><br><span class="small">Min.</span></button>`).join('')}</div>`;
+
+// Aktuelles Workout. ov = andere Dauer nur für dieses Workout (gilt nur am gewählten Tag)
 function currentWorkout() {
-  if (!S.current || S.current.idx !== S.planIdx || S.current.v !== 4) {
+  const c = S.current;
+  if (!c || c.idx !== S.planIdx || c.v !== 4 || (c.ov && c.ovDate !== today())) {
     S.current = buildWorkout(S.profile, S.planIdx, S.adapt);
     save();
   }
   return S.current;
 }
+function setWorkoutMinutes(m) {
+  const p = S.profile;
+  if (m === p.minutes) S.current = buildWorkout(p, S.planIdx, S.adapt);
+  else S.current = { ...buildWorkout({ ...p, minutes: m }, S.planIdx, S.adapt), ov: m, ovDate: today() };
+  save();
+}
+const workoutMinutes = (w) => w.ov || S.profile.minutes;
+
+// Start: fragt nach der Dauer (abschaltbar). Andere Dauer → angepasste Vorschau, dann Start.
+function startFlow() {
+  const w = currentWorkout();
+  if (w.ov || !S.settings.askTime) startWorkout();
+  else showTimeAsk(true);
+}
+function showTimeAsk(starting = false) {
+  const std = S.profile.minutes;
+  const cur = workoutMinutes(currentWorkout());
+  let sel = cur;
+  const draw = () => openModal(`
+    <div class="stack-lg">
+      <div class="row spread"><h2>Wie viel Zeit hast du?</h2><button class="back" data-act="close" aria-label="Schließen">✕</button></div>
+      <p class="muted small">Gilt nur für dieses Workout. Deine übliche Dauer sind ${std} Min.${starting ? ' Ausschalten kannst du diese Frage im Profil.' : ''}</p>
+      ${minuteChips(sel)}
+      <button class="btn" data-act="ok">${sel === cur && starting ? `Los mit ${sel} Min.` : sel === cur ? 'Übernehmen' : `${sel} Min. ansehen`}</button>
+    </div>`,
+  {
+    close: closeModal,
+    pick: (v) => { sel = +v; draw(); },
+    ok: () => {
+      closeModal();
+      if (sel === cur) { if (starting) startWorkout(); return; }
+      setWorkoutMinutes(sel);
+      showPreview();
+    },
+  });
+  draw();
+}
+const otherTime = '<button class="link small" data-act="time" style="color:var(--accent);display:block;margin:10px auto 0">Andere Dauer wählen</button>';
 // Karte „Heute trainiert + Material“ (Startseite und Vorschau)
 function materialCard(w) {
   const mat = materials(S.profile, w);
@@ -598,7 +642,7 @@ function showPreview() {
   const rows = (idx) => idx.map((mi) => row(w.main[mi])).join('');
   const part = (t) => `<p class="blockhead" style="color:var(--text);font-size:14px">${t}</p>`;
   const HALF = '<div class="note small">⏸ <b>Halbzeit:</b> 1 Minute Pause</div>';
-  const setHead = (b, i) => `<p class="blockhead">Block ${i} · ${b.works.length} Sätze · ${b.setRest} s Satzpause</p>`;
+  const setHead = (b, i) => `<p class="blockhead">Block ${i} · ${b.works.length === 1 ? '1 Satz' : `${b.works.length} Sätze · ${b.setRest} s Satzpause`}</p>`;
   let main = '', sub = '';
   if (w.format === 'circuit') {
     main = rows(w.blocks[0].idx) + `<p class="small muted">Halbzeit nach Runde ${w.half.set + 1}: 1 Minute Pause.</p>`;
@@ -606,7 +650,7 @@ function showPreview() {
   } else if (w.format === 'split') {
     const G = w.blocks.length / 2;
     main = part('Erste Hälfte') + w.blocks.slice(0, G).map((b, i) => setHead(b, i + 1) + rows(b.idx)).join('')
-      + HALF + part('Zweite Hälfte') + `<p class="small muted">Alle ${G > 1 ? G + ' Blöcke' : 'Übungen'} noch einmal in gleicher Reihenfolge, je 2 Sätze.</p>`;
+      + HALF + part('Zweite Hälfte') + `<p class="small muted">Alle ${G > 1 ? G + ' Blöcke' : 'Übungen'} noch einmal in gleicher Reihenfolge, je ${w.blocks[0].works.length} ${w.blocks[0].works.length === 1 ? 'Satz' : 'Sätze'}.</p>`;
     sub = `${w.blockRest} s Pause zwischen den Blöcken`;
   } else if (w.format === 'many') {
     main = w.blocks.map((b, i) => (w.half && i === w.half.block + 1 ? HALF : '') + setHead(b, i + 1) + rows(b.idx)).join('');
@@ -626,6 +670,7 @@ function showPreview() {
     <div class="obhead"><button class="back" data-act="back" aria-label="Zurück">‹</button><span class="muted small">Workout ${w.idx + 1}</span></div>
     <div class="stack-lg">
       <div class="stack"><h1>${w.name}</h1><p class="muted">${FOCUS_LABEL[w.focus]}</p></div>
+      ${w.ov ? `<div class="note small">Heute <b>${w.ov} Min.</b> statt deiner üblichen ${S.profile.minutes} Min. Ab dem nächsten Workout gilt wieder deine übliche Dauer. <button class="link" data-act="time" style="color:var(--accent)">Ändern</button></div>` : ''}
       ${materialCard(w)}
       <div class="card row spread small">
         <span><b>${mins}</b> Min.</span><span><b>${w.main.length}</b> Übungen</span><span><b>${FORMAT_LABEL[w.format]}</b> Format</span><span><b>${w.format === 'pyramid' ? '20–' + Math.max(...w.blocks[0].works) : w.work}/${w.rest}</b> s</span>
@@ -636,10 +681,11 @@ function showPreview() {
         <p class="small muted">Mit ⇄ tauschst du eine Übung gegen eine ähnliche.</p></section>
       <section class="stack"><h3>Dehnen <span class="muted small">≈ ${Math.round(w.cooldown.reduce((a, x) => a + x.secs, 0) / 60)} Min.</span></h3>${cool}</section>
     </div>
-    ${footer('Workout starten')}`,
+    <div class="footer"><div><button class="btn" data-act="next">Workout starten</button>${otherTime}</div></div>`,
   {
     back: () => TABS.home(),
-    next: startWorkout,
+    next: startFlow,
+    time: () => showTimeAsk(false),
     info: (id) => showExercise(id),
     swap: (id) => showSwap(id, () => showPreview()),
     strike: (id) => showStrike(id),
@@ -905,6 +951,7 @@ const TABS = {
           <p class="muted small">${FOCUS_LABEL[w.focus]}<br>${mins} Min. · ${describe(w)}</p>
           <button class="btn" data-act="start">Workout starten</button>
           <button class="btn ghost" data-act="preview">Übungen ansehen und anpassen</button>
+          ${otherTime}
         </div>
         ${materialCard(w)}
         ${days >= 28 ? `<div class="note">Dein letzter Test ist ${days} Tage her. Zeit für einen neuen Test! <button class="link" data-act="retest" style="color:var(--accent)">Jetzt testen →</button></div>` : ''}
@@ -924,7 +971,7 @@ const TABS = {
           <p class="small muted">${splitName(eff)}. Die Workouts laufen der Reihe nach. Verpasst du einen Tag, rutscht das Workout einfach nach.</p>
           <div class="splitlist">${seq.map((s, i) => `<span class="tag ${i === pos ? 'acc' : ''}">${i + 1}. ${s}</span>`).join('')}</div>
         </div>
-      </div>`, { retest: startRetest, start: startWorkout, preview: showPreview, block: () => showBlock() }, { tab: 'home' });
+      </div>`, { retest: startRetest, start: startFlow, preview: showPreview, time: () => showTimeAsk(false), block: () => showBlock() }, { tab: 'home' });
   },
 
   library(filter = 'all') {
@@ -971,6 +1018,7 @@ const TABS = {
           <div class="stat"><span>Dauer</span><b>${p.minutes} Min.</b></div>
           <div class="stat"><span>Geräte</span><b class="small" style="text-align:right">${equipLabel(p)}</b></div>
           <div class="stat"><span>Beschwerden</span><b>${p.issues.length ? p.issues.map((i) => ISSUES[i]).join(', ') : 'keine'}</b></div>
+          <button class="btn ghost" data-act="week" style="margin-top:8px">Woche & Dauer ändern</button>
           <button class="btn ghost" data-act="equip" style="margin-top:8px">Material ändern</button>
         </div>
         <div class="card stack"><h3>Anpassung durch dein Feedback</h3>
@@ -979,7 +1027,7 @@ const TABS = {
           ${S.history.length ? '<button class="btn ghost" data-act="history">Ganzen Verlauf ansehen</button>' : ''}</div>
         <div class="card stack"><h3>Testergebnisse</h3><div>${hist}</div>
           <button class="btn ghost" data-act="retest">Test wiederholen</button></div>
-        <div class="card">${sw('sound', 'Pieptöne')}${sw('vibrate', 'Vibration')}
+        <div class="card">${sw('sound', 'Pieptöne')}${sw('vibrate', 'Vibration')}${sw('askTime', 'Vor dem Start nach der Dauer fragen')}
           <button class="btn ghost" data-act="sound" style="margin-top:8px">🔊 Ton testen</button></div>
         ${(p.excluded || []).length ? `<div class="card stack"><h3>Ausgeschlossene Übungen</h3>
           ${p.excluded.map((x) => `<div class="stat"><span>${byId(x)?.name || x}</span><button class="link" data-act="allow" data-v="${x}" style="color:var(--accent)">Wieder erlauben</button></div>`).join('')}</div>` : ''}
@@ -991,11 +1039,12 @@ const TABS = {
           <button class="btn ghost" data-act="redo">Plan neu einrichten</button>
           <button class="btn danger" data-act="reset">Alle Daten löschen</button>
         </div>
-        <p class="small muted" style="text-align:center">HomeForm · Version 1.1</p>
+        <p class="small muted" style="text-align:center">HomeForm · Version 1.2</p>
       </div>`,
     {
       retest: startRetest,
       equip: showEquipEdit,
+      week: showWeekEdit,
       sound: () => Sound.done(),
       history: showHistory,
       allow: (x) => { p.excluded = p.excluded.filter((y) => y !== x); save(); TABS.profile(); },
@@ -1029,6 +1078,48 @@ function showEquipEdit() {
     back: () => TABS.profile(),
     next: () => { Object.assign(p, E); S.current = null; save(); TABS.profile(); },
   }, { keepScroll: keep });
+  draw(false);
+}
+
+// ---------- Woche & Dauer ändern (Profil) ----------
+function showWeekEdit() {
+  const p = S.profile;
+  const E = { days: p.days, blocked: [...p.blocked], minutes: p.minutes };
+  const draw = (keep = true) => {
+    const free = 7 - E.blocked.length, eff = Math.max(1, Math.min(E.days, free));
+    render(`
+    <div class="obhead"><button class="back" data-act="back" aria-label="Zurück">‹</button><span class="muted small">Profil</span></div>
+    <div class="stack-lg">
+      <div class="stack"><h2>Woche & Dauer</h2><p class="muted small">Ändern geht jederzeit, ohne neuen Test. Das nächste Workout wird danach passend neu geplant.</p></div>
+      <div class="stack"><h3>Trainingstage pro Woche</h3>
+        <div class="stepper"><button data-act="dec" aria-label="Weniger">−</button><div class="val">${E.days}</div><button data-act="inc" aria-label="Mehr">+</button></div>
+        <div class="splitlist">${splitFor(eff).map((s) => `<span class="tag acc">${s}</span>`).join('')}</div></div>
+      <div class="stack"><h3>An diesen Tagen nie</h3>
+        <div class="chips">${WEEKDAYS.map((d, i) => `<button class="chip ${E.blocked.includes(i) ? 'on' : ''}" data-act="tog" data-v="${i}">${d}</button>`).join('')}</div>
+        ${free < 1 ? '<div class="note">Mindestens ein Tag muss frei bleiben.</div>'
+          : free < E.days ? `<div class="note small">Nur ${free} freie ${free === 1 ? 'Tag' : 'Tage'}: HomeForm plant mit <b>${free}</b> statt ${E.days} Trainingstagen.</div>`
+          : '<p class="small muted">Diese Tage werden nie verplant und kosten keine Joker.</p>'}</div>
+      <div class="stack"><h3>Übliche Dauer</h3>${minuteChips(E.minutes)}
+        <p class="small muted">Für einzelne Workouts kannst du vor dem Start eine andere Dauer wählen.</p></div>
+    </div>
+    ${footer('Speichern', free >= 1)}`,
+    {
+      back: () => TABS.profile(),
+      dec: () => { E.days = Math.max(2, E.days - 1); draw(); },
+      inc: () => { E.days = Math.min(6, E.days + 1); draw(); },
+      tog: (v) => { v = +v; E.blocked = E.blocked.includes(v) ? E.blocked.filter((x) => x !== v) : [...E.blocked, v].sort(); draw(); },
+      pick: (v) => { E.minutes = +v; draw(); },
+      next: () => {
+        const before = splitFor(effDays(p)).join();
+        Object.assign(p, E);
+        const seq = splitFor(effDays(p));
+        if (seq.join() !== before) S.planIdx = continueIdx(S.planIdx, S.history[S.history.length - 1]?.name, seq);
+        S.current = null;
+        save();
+        TABS.profile();
+      },
+    }, { keepScroll: keep });
+  };
   draw(false);
 }
 
