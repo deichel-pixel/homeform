@@ -5,7 +5,7 @@ No gym, no account, no ads. Just open it and train.
 
 👉 **Open the app: https://deichel-pixel.github.io/homeform/**
 
-> The app is in German.
+> The app is available in German, English and Spanish (switch in the profile).
 
 ## Features
 

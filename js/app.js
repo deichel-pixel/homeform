@@ -1,4 +1,6 @@
 // HomeForm – App (Onboarding, Test, Plan, Player, Anpassung, Joker, Streak, Sicherung, Material)
+// i18n zuerst laden: übersetzt Übungsdaten und startet die Übersetzung der Anzeige
+import { LANGS, LANG, setLang, LOCALE, num } from './i18n.js';
 import { Figure, enableRotate, canTop } from './figure.js';
 import { EXERCISES, byId, EQUIP_LABEL, PHASE_LABEL, MUSCLE_GROUP } from './exercises.js';
 import {
@@ -54,8 +56,8 @@ const DISCLAIMER = 'Hinweis: HomeForm ersetzt keine ärztliche Beratung. Bei Sch
 const $ = (s, r = document) => r.querySelector(s);
 const app = $('#app'), tabbar = $('#tabbar'), modal = $('#modal');
 const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
-const fmtDate = (iso) => new Date(iso + 'T12:00').toLocaleDateString('de-DE', { day: 'numeric', month: 'short', year: 'numeric' });
-const kg = (n) => String(n).replace('.', ',');
+const fmtDate = (iso) => new Date(iso + 'T12:00').toLocaleDateString(LOCALE, { day: 'numeric', month: 'short', year: 'numeric' });
+const kg = num;
 const scoreOf = (k, v) => { const t = TESTS[k].th; return v < t[0] ? 0 : v <= t[1] ? 1 : 2; };
 const mmss = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 
@@ -288,8 +290,9 @@ const OBS = {
         ${fig('jumpingJack')}
         <p class="muted">In wenigen Minuten zu deinem Plan: ein paar Fragen und ein kurzer Fitnesstest, damit die Workouts genau zu dir passen.</p>
         <p class="small muted">${DISCLAIMER}</p>
+        <div class="card stack"><h3>Sprache</h3><div class="seg">${Object.entries(LANGS).map(([k, n]) => `<button class="chip ${LANG === k ? 'on' : ''}" data-act="lang" data-v="${k}">${n}</button>`).join('')}</div></div>
       </div>
-      ${footer('Los geht’s')}`, { next: obNext() });
+      ${footer('Los geht’s')}`, { next: obNext(), lang: setLang });
   },
 
   goal() {
@@ -970,7 +973,7 @@ const TABS = {
     const upcoming = S.skips.filter((x) => x.date >= t);
     render(`
       <div class="stack-lg">
-        <div><p class="muted">${new Date().toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long' })}</p><h1>${title}</h1>
+        <div><p class="muted">${new Date().toLocaleDateString(LOCALE, { weekday: 'long', day: 'numeric', month: 'long' })}</p><h1>${title}</h1>
           ${skipToday || restDay ? `<p class="small muted" style="margin-top:4px">Du kannst trotzdem trainieren. Das nächste Workout wartet hier auf dich.</p>` : ''}</div>
         <div class="card stack">
           ${fig(w.main[0])}
@@ -991,7 +994,7 @@ const TABS = {
         <div class="card stack">
           <div class="row spread"><h3>Tage sperren</h3><span class="tag ${S.jokers.balance ? 'acc' : ''}">🃏 ${S.jokers.balance} Joker</span></div>
           <p class="small muted">Du kannst an einem Tag nicht, z. B. an Weihnachten? Sperr ihn. Jeder gesperrte Tag kostet einen Joker und senkt dein Wochenziel, dein Streak bleibt. Deine festen Ruhetage kosten nichts.</p>
-          ${upcoming.length ? `<div class="chips">${upcoming.map((x) => `<span class="tag ${x.joker ? 'acc' : ''}">${dateOf(x.date).toLocaleDateString('de-DE', { weekday: 'short', day: 'numeric', month: 'short' })}${x.joker ? ' 🃏' : ''}</span>`).join('')}</div>` : ''}
+          ${upcoming.length ? `<div class="chips">${upcoming.map((x) => `<span class="tag ${x.joker ? 'acc' : ''}">${dateOf(x.date).toLocaleDateString(LOCALE, { weekday: 'short', day: 'numeric', month: 'short' })}${x.joker ? ' 🃏' : ''}</span>`).join('')}</div>` : ''}
           <button class="btn ghost" data-act="block">Tage sperren oder freigeben</button>
         </div>
         <div class="card stack"><h3>Dein Wochenrhythmus</h3>
@@ -1063,6 +1066,7 @@ const TABS = {
           ${S.history.length ? '<button class="btn ghost" data-act="history">Ganzen Verlauf ansehen</button>' : ''}</div>
         <div class="card stack"><h3>Testergebnisse</h3><div>${hist}</div>
           <button class="btn ghost" data-act="retest">Test wiederholen</button></div>
+        <div class="card stack"><h3>Sprache</h3><div class="seg">${Object.entries(LANGS).map(([k, n]) => `<button class="chip ${LANG === k ? 'on' : ''}" data-act="lang" data-v="${k}">${n}</button>`).join('')}</div></div>
         <div class="card">${sw('sound', 'Pieptöne')}${sw('vibrate', 'Vibration')}${sw('askTime', 'Vor dem Start nach der Dauer fragen')}
           ${S.settings.sound ? `<div class="stack" style="margin-top:8px"><div class="row spread small"><span>Lautstärke</span><b id="volv">${S.settings.volume} %</b></div>
             <input type="range" class="range" min="10" max="100" step="10" value="${S.settings.volume}" data-chg="vol" aria-label="Lautstärke"></div>` : ''}
@@ -1085,6 +1089,7 @@ const TABS = {
       equip: showEquipEdit,
       week: showWeekEdit,
       sound: () => Sound.done(),
+      lang: setLang,
       vol: (_, v) => { S.settings.volume = +v; save(); const e = document.getElementById('volv'); if (e) e.textContent = v + ' %'; Sound.go(); },
       history: showHistory,
       allow: (x) => { p.excluded = p.excluded.filter((y) => y !== x); save(); TABS.profile(); },
@@ -1184,7 +1189,7 @@ function showBlock(from = today(), to = from) {
       <p class="note ${plan.days.length ? '' : 'plain'}">${cost}</p>
       <button class="btn" data-act="do" ${plan.days.length ? '' : 'disabled'}>Sperren</button>
       ${upcoming.length ? `<div class="stack"><h3>Gesperrt</h3>${upcoming.map((x) => `
-        <div class="stat"><span>${dateOf(x.date).toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long' })}</span>
+        <div class="stat"><span>${dateOf(x.date).toLocaleDateString(LOCALE, { weekday: 'long', day: 'numeric', month: 'long' })}</span>
           <span class="row" style="gap:10px"><span class="small muted">${x.joker ? '🃏 Joker' : 'ohne Joker'}</span><button class="back" data-act="free" data-v="${x.date}" aria-label="Freigeben">✕</button></span></div>`).join('')}
         <p class="small muted">Freigeben gibt den Joker zurück.</p></div>` : ''}
     </div>`,
@@ -1202,11 +1207,11 @@ function showBlock(from = today(), to = from) {
 function showHistory() {
   const list = weeks(S).map((wk) => {
     const end = new Date(wk.ws); end.setDate(end.getDate() + 6);
-    const d = (x) => x.toLocaleDateString('de-DE', { day: 'numeric', month: 'short' });
+    const d = (x) => x.toLocaleDateString(LOCALE, { day: 'numeric', month: 'short' });
     const ok = wk.goal === 0 || wk.done >= wk.goal;
     return `<div class="card">
       <div class="row spread"><b>${d(wk.ws)} – ${d(end)}</b><span class="tag ${ok ? 'acc' : ''}">${wk.done} von ${wk.goal}${ok ? ' ✓' : ''}</span></div>
-      ${wk.items.map((h) => `<div class="stat"><span class="small">${dateOf(h.date).toLocaleDateString('de-DE', { weekday: 'short', day: 'numeric' })} · ${h.name}</span><span class="small muted">${mmss(h.secs)}${h.feedback ? ' · ' + FEEDBACK[h.feedback] : ''}</span></div>`).join('')}
+      ${wk.items.map((h) => `<div class="stat"><span class="small">${dateOf(h.date).toLocaleDateString(LOCALE, { weekday: 'short', day: 'numeric' })} · ${h.name}</span><span class="small muted">${mmss(h.secs)}${h.feedback ? ' · ' + FEEDBACK[h.feedback] : ''}</span></div>`).join('')}
     </div>`;
   }).join('');
   openModal(`
@@ -1237,7 +1242,7 @@ function importData() {
       const j = JSON.parse(await file.text());
       const data = j.app === 'HomeForm' ? j.data : j;
       if (!data || !data.profile || !Array.isArray(data.history)) throw new Error('kein HomeForm-Backup');
-      if (!confirm(`Sicherung vom ${j.exported ? new Date(j.exported).toLocaleDateString('de-DE') : 'unbekannten Datum'} laden? Deine aktuellen Daten werden ersetzt.`)) return;
+      if (!confirm(`Sicherung vom ${j.exported ? new Date(j.exported).toLocaleDateString(LOCALE) : 'unbekannten Datum'} laden? Deine aktuellen Daten werden ersetzt.`)) return;
       localStorage.setItem(KEY, JSON.stringify(Object.assign(DEFAULTS(), data)));
       location.reload();
     } catch (e) {

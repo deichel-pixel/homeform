@@ -1,5 +1,6 @@
 // HomeForm – Plan-Generator
 import { EXERCISES, byId, MUSCLE_GROUP } from './exercises.js';
+import { num } from './i18n.js';
 
 export const LEVELS = ['Anfänger', 'Mittel', 'Fortgeschritten'];
 export const TAKT = [[30, 20], [40, 20], [40, 15]];
@@ -106,7 +107,7 @@ function rng(seed) {
 // p.bar, p.bands, p.box (Kiste als Bank)
 export const dbItems = (p) => p?.db?.items || [];
 const r2 = (x) => Math.round(x * 100) / 100;
-const kgs = (n) => String(r2(n)).replace('.', ',');
+const kgs = (n) => num(r2(n));
 
 // Altes Format (mode/fixed/max) in die Hantel-Liste umwandeln
 export function migrateProfile(p) {
