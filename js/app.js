@@ -912,7 +912,12 @@ function renderPlayer() {
     swap: () => {
       if (!swapNext(id)) return;
       PL.steps = timeline(PL.w);
+      const ns = PL.steps[PL.i];
+      // Während der Übung: neue Übung bekommt die volle Zeit. In der Pause läuft die Restpause weiter.
+      if (ns.kind === 'work') { PL.left = ns.secs; PL.half = false; }
+      else PL.left = Math.min(PL.left, ns.secs);
       renderPlayer();
+      startTick();
     },
   });
   if (PL.paused) document.querySelectorAll('.pfig .figbox').forEach((f) => f._fig?.setPaused(true));

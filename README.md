@@ -10,7 +10,7 @@ No gym, no account, no ads. Just open it and train.
 ## Features
 
 - **Personal plan:** a few questions and a short fitness test set your level, goal, training days and workout length (10–60 min).
-- **145 animated exercises:** every exercise is shown as a 3D figure you can rotate, with technique tips and the target muscles highlighted.
+- **147 animated exercises:** every exercise is shown as a 3D figure you can rotate, with technique tips and the target muscles highlighted.
 - **Uses what you have:** bodyweight, dumbbells (fixed or adjustable), pull-up bar, resistance bands, a box or a chair. For dumbbells the app works out the weight per exercise, including plate loading for adjustable ones.
 - **Varied workouts:** warm-up, main part and cool-down. The main part rotates through five formats (split sets, circuit, many blocks, there-and-back, time pyramid), and warm-up and stretching are picked to match the day.
 - **Flexible:** pick a different duration before you start, swap any exercise with one tap (tap again for the next alternative), or block days on which you can't train.

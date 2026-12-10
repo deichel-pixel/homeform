@@ -451,13 +451,12 @@ export const EXERCISES2 = [
     id: 'buttKicks', name: 'Anfersen', equip: 'none', level: 1,
     muscles: ['Ausdauer', 'hintere Oberschenkel'], phases: ['warmup', 'main'], stress: ['knee'],
     tips: ['Auf der Stelle laufen', 'Fersen zum Po', 'Auf den Fußballen bleiben', 'Arme schwingen mit'],
-    view: 'side', cycle: 1100,
+    view: 'side', cycle: 1000,
+    // Gleicher Laufrhythmus wie Kniehebelauf, nur geht die Ferse nach hinten zum Po.
     // Fußwinkel relativ zum Schienbein (fr), damit der Fuß beim Hochschwingen nicht umklappt
     keys: [
-      { t: 0, pose: { hip: [0, 94], torso: 4, aL: { h: [28, 118] }, aR: { h: [-18, 100] }, lR: { f: [-22, 72], fr: 45 }, lL: { f: [0, 7], fr: 85 } } },
-      { t: 0.25, pose: { hip: [0, 92], torso: 4, aL: { h: [6, 108] }, aR: { h: [6, 108] }, lR: { f: [-2, 9], fr: 75 }, lL: { f: [0, 7], fr: 85 } } },
-      { t: 0.5, pose: { hip: [0, 94], torso: 4, aR: { h: [28, 118] }, aL: { h: [-18, 100] }, lL: { f: [-22, 72], fr: 45 }, lR: { f: [0, 7], fr: 85 } } },
-      { t: 0.75, pose: { hip: [0, 92], torso: 4, aL: { h: [6, 108] }, aR: { h: [6, 108] }, lL: { f: [-2, 9], fr: 75 }, lR: { f: [0, 7], fr: 85 } } },
+      { t: 0, pose: { hip: [0, 94], torso: 3, aL: { h: [30, 125] }, aR: { h: [-20, 100] }, lR: { f: [-24, 70], fr: 45 }, lL: { f: [0, 7], fr: 85 } } },
+      { t: 0.5, pose: { hip: [0, 94], torso: 3, aR: { h: [30, 125] }, aL: { h: [-20, 100] }, lL: { f: [-24, 70], fr: 45 }, lR: { f: [0, 7], fr: 85 } } },
     ],
   },
   {

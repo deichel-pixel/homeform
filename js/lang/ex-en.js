@@ -145,4 +145,6 @@ export default {
   claspedFold: ['Forward fold with clasped hands', ['Clasp your hands behind your back, arms long', 'Knees slightly bent, bend forward with a straight back', 'Lift your clasped hands towards the ceiling', 'Only as far as it feels good in your shoulders']],
   seatedTwist: ['Seated twist', ['Sit, one leg long', 'Place the other foot over the long leg, knee points up', 'Turn your upper body to the raised knee, elbow outside the knee', 'The back hand supports behind your glutes, back stays long']],
   downDog: ['Downward dog', ['From all fours, lift your knees', 'Push your hips up and back, your body forms an upside-down V', 'Arms and back long, head between your arms', 'Heels sink towards the floor, knees may be slightly bent']],
+  toeSquat: ['Tiptoe squat', ['Stand on your toes, heels stay up the whole time', 'Lower slowly into the squat, knees move forward', 'Upper body upright, arms forward for balance', 'Only as deep as you can keep your balance']],
+  squatCalfRaise: ['Squat to calf raise', ['Feet shoulder-width, a normal squat', 'Stand up powerfully and push up onto your toes at the top', 'Hold briefly at the top, then lower your heels', 'Back straight, weight on your heels at the bottom']],
 };

@@ -33,10 +33,12 @@ export const EXERCISES5 = [
     muscles: ['Hüfte', 'Innenschenkel', 'seitlicher Po'], phases: ['warmup'], stress: [], sides: true,
     tips: ['Arme zur Seite strecken oder an einer Wand festhalten', 'Ein Bein seitlich nach außen schwingen', 'Dann vor dem Standbein vorbei zur anderen Seite', 'Hüfte zeigt nach vorn, nach der Hälfte Bein wechseln'],
     view: 'front', cycle: 1600, box: { y0: -4 },
-    keys: two(
-      FS({ hip: [-4, 93], torso: -6, aL: { h: [-80, 134], str: true }, aR: { h: [80, 134], str: true }, lL: { f: [-11, 7] }, lR: { f: [52, 28] } }),
-      FS({ hip: [-2, 93], torso: 4, aL: { h: [-80, 134], str: true }, aR: { h: [80, 134], str: true }, lL: { f: [-11, 7] }, lR: { f: [-22, 16], z: 12 } }),
-    ),
+    keys: [
+      { t: 0, pose: FS({ hip: [-4, 93], torso: -6, aL: { h: [-80, 134], str: true }, aR: { h: [80, 134], str: true }, lL: { f: [-11, 7] }, lR: { f: [53, 21], kp: [30, 56], kpz: 40 } }) },
+      { t: 0.25, pose: FS({ hip: [-3, 93], torso: -1, aL: { h: [-80, 134], str: true }, aR: { h: [80, 134], str: true }, lL: { f: [-11, 7] }, lR: { f: [7, 6], kp: [8, 50], kpz: 40 } }) },
+      { t: 0.5, pose: FS({ hip: [-2, 93], torso: 4, aL: { h: [-80, 134], str: true }, aR: { h: [80, 134], str: true }, lL: { f: [-11, 7] }, lR: { f: [-22, 12], z: 12, kp: [-8, 56], kpz: 40 } }) },
+      { t: 0.75, pose: FS({ hip: [-3, 93], torso: -1, aL: { h: [-80, 134], str: true }, aR: { h: [80, 134], str: true }, lL: { f: [-11, 7] }, lR: { f: [7, 6], kp: [8, 50], kpz: 40 } }) },
+    ],
   },
   {
     id: 'armSwings', name: 'Arme öffnen und kreuzen', equip: 'none', level: 1,
@@ -350,7 +352,32 @@ export const EXERCISES5 = [
       { hip: [6, 86], torso: 140, head: 0, aL: { h: [70, 3] }, aR: { h: [70, 3] }, lL: { f: [-28, 8], ft: 340 }, lR: { f: [-26, 8], ft: 340 } },
     ),
   },
+  // =================== Workout: Beine ===================
+  {
+    id: 'toeSquat', name: 'Kniebeuge auf Zehenspitzen', equip: 'none', level: 2,
+    muscles: ['vordere Oberschenkel', 'Waden', 'Beine'], phases: ['main'], stress: ['knee'],
+    tips: ['Auf die Zehenspitzen stellen, Fersen bleiben die ganze Zeit oben', 'Langsam in die Hocke, Knie schieben nach vorn', 'Oberkörper aufrecht, Arme nach vorn zum Ausbalancieren', 'Nur so tief, wie du das Gleichgewicht hältst'],
+    view: 'side', cycle: 3000,
+    keys: two(
+      ST({ hip: [4.5, 104], aL: { h: [34, 120] }, aR: { h: [38, 120] }, lL: { f: [4.6, 17.9], ft: -58 }, lR: { f: [10.6, 17.9], ft: -58 } }),
+      ST({ hip: [-8, 50], torso: 12, aL: { h: [42, 100] }, aR: { h: [46, 100] }, lL: { f: [6, 15], ft: -62 }, lR: { f: [12, 15], ft: -62 } }),
+    ),
+  },
+  {
+    id: 'squatCalfRaise', name: 'Kniebeuge mit Zehenstand', equip: 'none', level: 1,
+    muscles: ['Beine', 'Po', 'Waden'], phases: ['main'], stress: ['knee'],
+    tips: ['Füße schulterbreit, ganz normal in die Kniebeuge', 'Kräftig aufstehen und oben auf die Zehenspitzen drücken', 'Oben kurz halten, dann Fersen absenken', 'Rücken gerade, Gewicht unten auf den Fersen'],
+    view: 'side', cycle: 3400,
+    keys: [
+      { t: 0, pose: ST({ torso: 4, aL: { h: [4, 92] }, aR: { h: [8, 92] } }) },
+      { t: 0.35, pose: ST({ hip: [-28, 52], torso: 40, aL: { h: [56, 96] }, aR: { h: [60, 96] } }) },
+      { t: 0.68, pose: ST({ torso: 2, aL: { h: [6, 92] }, aR: { h: [10, 92] } }) },
+      { t: 0.82, pose: ST({ hip: [4.5, 104], aL: { h: [13, 98] }, aR: { h: [15, 98] }, lL: { f: [4.6, 17.9], ft: -58 }, lR: { f: [10.6, 17.9], ft: -58 } }) },
+    ],
+  },
 ];
 
 // Aufwärmen und Dehnen haben keine Workout-Kategorie
 export const CATS5 = Object.fromEntries(EXERCISES5.map((e) => [e.id, []]));
+CATS5.toeSquat = ['legs'];
+CATS5.squatCalfRaise = ['legs'];
