@@ -1239,6 +1239,24 @@ function exportData() {
   a.click();
   setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
 }
+// Fremde Sicherungen können manipuliert sein: Zeichen, mit denen sich HTML oder
+// Attribute einschleusen lassen, fliegen aus allen Texten und Schlüsseln raus.
+function cleanImport(v, depth = 0) {
+  if (depth > 12) return null;
+  if (typeof v === 'string') return v.replace(/[<>"'`&]/g, '').slice(0, 500);
+  if (typeof v === 'number') return Number.isFinite(v) ? v : 0;
+  if (typeof v === 'boolean' || v === null) return v;
+  if (Array.isArray(v)) return v.slice(0, 5000).map((x) => cleanImport(x, depth + 1));
+  if (typeof v === 'object') {
+    const o = {};
+    for (const [k, x] of Object.entries(v)) {
+      if (k === '__proto__' || k === 'constructor' || k === 'prototype') continue;
+      o[cleanImport(k)] = cleanImport(x, depth + 1);
+    }
+    return o;
+  }
+  return null;
+}
 function importData() {
   const inp = document.createElement('input');
   inp.type = 'file';
@@ -1248,8 +1266,8 @@ function importData() {
     if (!file) return;
     try {
       const j = JSON.parse(await file.text());
-      const data = j.app === 'HomeForm' ? j.data : j;
-      if (!data || !data.profile || !Array.isArray(data.history)) throw new Error('kein HomeForm-Backup');
+      const data = cleanImport(j.app === 'HomeForm' ? j.data : j);
+      if (!data || typeof data !== 'object' || Array.isArray(data) || !data.profile || typeof data.profile !== 'object' || !Array.isArray(data.history)) throw new Error('kein HomeForm-Backup');
       if (!confirm(`Sicherung vom ${j.exported ? new Date(j.exported).toLocaleDateString(LOCALE) : 'unbekannten Datum'} laden? Deine aktuellen Daten werden ersetzt.`)) return;
       localStorage.setItem(KEY, JSON.stringify(Object.assign(DEFAULTS(), data)));
       location.reload();
