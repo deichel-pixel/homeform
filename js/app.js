@@ -40,7 +40,7 @@ const TESTS = {
 
 // ---------- Speicher ----------
 const load = () => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; } };
-const DEFAULTS = () => ({ profile: null, settings: { sound: true, vibrate: true, askTime: true, volume: 100 }, tests: [], history: [], planIdx: 0, current: null, jokers: null, skips: [], adapt: { vol: 0, diff: 0, w: {}, run: 0 } });
+const DEFAULTS = () => ({ profile: null, settings: { sound: true, vibrate: true, askTime: true, volume: 100 }, tests: [], history: [], planIdx: 0, current: null, jokers: null, skips: [], seen: {}, adapt: { vol: 0, diff: 0, w: {}, run: 0 } });
 const S = Object.assign(DEFAULTS(), load());
 migrateProfile(S.profile);
 if (S.settings.askTime === undefined) S.settings.askTime = true;
@@ -583,15 +583,15 @@ const minuteChips = (sel, act = 'pick') => `<div class="seg six">${Object.keys(M
 function currentWorkout() {
   const c = S.current;
   if (!c || c.idx !== S.planIdx || c.v !== 5 || (c.ov && c.ovDate !== today())) {
-    S.current = buildWorkout(S.profile, S.planIdx, S.adapt);
+    S.current = buildWorkout(S.profile, S.planIdx, S.adapt, S.seen);
     save();
   }
   return S.current;
 }
 function setWorkoutMinutes(m) {
   const p = S.profile;
-  if (m === p.minutes) S.current = buildWorkout(p, S.planIdx, S.adapt);
-  else S.current = { ...buildWorkout({ ...p, minutes: m }, S.planIdx, S.adapt), ov: m, ovDate: today() };
+  if (m === p.minutes) S.current = buildWorkout(p, S.planIdx, S.adapt, S.seen);
+  else S.current = { ...buildWorkout({ ...p, minutes: m }, S.planIdx, S.adapt, S.seen), ov: m, ovDate: today() };
   save();
 }
 const workoutMinutes = (w) => w.ov || S.profile.minutes;
@@ -948,6 +948,9 @@ function workoutDone() {
     next: () => {
       S.history.push({ date: today(), ts: Date.now(), idx: w.idx, name: w.name, secs, feedback: fb });
       S.planIdx = w.idx + 1;
+      // Merken, wann jede Übung zuletzt dran war (damit über die Zeit alle Übungen vorkommen)
+      w.main.forEach((id) => { S.seen[id] = w.idx; });
+      [...w.warmup, ...w.cooldown].forEach((x) => { S.seen['~' + x.id] = w.idx; });
       applyFeedback(S, w, fb);
       S.current = null;
       save();

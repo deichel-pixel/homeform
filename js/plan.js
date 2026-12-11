@@ -77,13 +77,30 @@ export function focusOf(name) {
   return 'legs';
 }
 
-function slotsFor(focus, goal, n) {
+function slotsFor(focus, goal, n, idx = 0) {
   const T = TEMPLATES[focus];
   let s = Array.from({ length: n }, (_, i) => T[i % T.length]);
+  // Kurze Workouts (unter 5 Übungen): erster Platz bleibt der Schwerpunkt, die übrigen wandern reihum
+  // durch die Vorlage. Sonst kämen z. B. bei 10 Minuten nie Bauch- oder Cardio-Übungen dran.
+  // Ganzkörper hat keinen Schwerpunkt, dort wandert auch der erste Platz mit.
+  if (n < 5 && focus === 'full') s = Array.from({ length: n }, (_, i) => T[(idx * n + i) % T.length]);
+  else if (n < 5) {
+    const rest = T.slice(1);
+    s = [T[0], ...Array.from({ length: n - 1 }, (_, i) => rest[(idx + i) % rest.length])];
+  }
   const main = T[0];
   if (focus !== 'cardio') {
-    if (goal === 'lose') s = s.map((c, i) => (i % 3 === 2 && c !== 'cardio' ? 'cardio' : c));
-    if (goal === 'muscle') s = s.map((c) => (c === 'cardio' ? main : c));
+    // Abnehmen: mehr Cardio. Ersetzt wird nur, was mehrfach im Workout steht, sonst fiele z. B. der einzige Zug-Platz weg
+    if (goal === 'lose') {
+      const cnt = {};
+      s.forEach((c) => { cnt[c] = (cnt[c] || 0) + 1; });
+      s = s.map((c, i) => { if (i % 3 === 2 && c !== 'cardio' && cnt[c] > 1) { cnt[c]--; return 'cardio'; } return c; });
+    }
+    // Muskelaufbau: Cardio-Plätze werden Kraft, nur jedes vierte Workout bleibt einer, damit auch Cardio-Übungen mal drankommen
+    if (goal === 'muscle') {
+      let kept = idx % 4 !== 3;
+      s = s.map((c) => { if (c !== 'cardio') return c; if (!kept) { kept = true; return c; } return main; });
+    }
   }
   return s;
 }
@@ -174,13 +191,18 @@ export function available(p, diff = 0) {
   return list.filter((e) => !(BENCH_OF[e.id] && ids.has(BENCH_OF[e.id])));
 }
 
-function pick(cands, used, p, rand, diff = 0) {
+// Wie viele Workouts ist eine Übung her? Nie benutzte zählen wie sehr lange her.
+// So kommt jede Übung irgendwann dran: je länger sie fehlt, desto eher wird sie gewählt.
+// „never“ kommt zum Plan-Index dazu: nie benutzte Übungen sind immer „länger her“ als jede benutzte.
+const ageOf = (seen, idx, id, never) => (seen && seen[id] !== undefined ? Math.max(0, idx - seen[id]) : idx + never);
+
+function pick(cands, used, p, rand, diff = 0, age = () => 0) {
   if (!cands.length) return null;
   const target = p.level + 1 + diff;
   const scored = cands.map((e) => ({
     e,
-    // Sprünge (laut) seltener nehmen
-    s: (used.has(e.id) ? 10 : 0) + Math.abs(e.level - target) * 1.5 + (e.loud ? 1.6 : 0) + rand() * 2,
+    // Sprünge (laut) etwas seltener nehmen; lange nicht dran gewesen = deutlich bevorzugt
+    s: (used.has(e.id) ? 10 : 0) + Math.abs(e.level - target) * 1.5 + (e.loud ? 1.6 : 0) + rand() * 2 - age(e.id) * 1.5,
   }));
   scored.sort((a, b) => a.s - b.s);
   return scored[0].e;
@@ -327,7 +349,10 @@ export function bestAlternative(p, w, id) {
   return rankedAlternatives(p, w, id)[0] || null;
 }
 
-export function buildWorkout(p, idx, A = {}) {
+export function buildWorkout(p, idx, A = {}, seen = {}) {
+  const ageM = (id) => ageOf(seen, idx, id, 30);
+  // Aufwärmen/Dehnen haben ein eigenes Gedächtnis (Schlüssel mit ~), damit sie den Hauptteil nicht beeinflussen
+  const ageP = (id) => ageOf(seen, idx, '~' + id, 20);
   const vol = A.vol || 0, diff = A.diff || 0;
   const eff = effDays(p);
   const seq = splitFor(eff);
@@ -361,18 +386,20 @@ export function buildWorkout(p, idx, A = {}) {
   const fresh = (list) => list.filter((x) => !used.has(x.id));
   const inCat = (c) => mainPool.filter((x) => x.cats.includes(c));
   const fallback = { push: ['core', 'pull'], pull: ['core', 'push'], legs: ['core', 'cardio'], core: ['cardio', 'legs'], cardio: ['core', 'legs'], fore: ['pull', 'core'] };
-  const slots = slotsFor(focus, p.goal, size);
+  const slots = slotsFor(focus, p.goal, size, idx);
   // Eine Unterarm-Übung an Pull- und Oberkörper-Tagen (wenn Hanteln oder Stange da sind)
-  if ((focus === 'pull' || focus === 'upper') && inCat('fore').length) slots[slots.length - 1] = 'fore';
+  // Jedes zweite Mal und erst ab 3 Übungen, sonst verdrängt sie bei kurzen Workouts die Zug-Übungen.
+  // Bei reinen Ganzkörper-Plänen (2–3 Tage) ebenso, sonst kämen Unterarm-Übungen dort nie dran.
+  if (['pull', 'upper', 'full'].includes(focus) && size >= 3 && Math.floor(idx / seq.length) % 2 === 1 && inCat('fore').length) slots[slots.length - 1] = 'fore';
   for (const cat of slots) {
     const e = focus === 'cardio'
-      ? pick(fresh(inCat('cardio')), used, p, rand, diff) || pick(inCat('cardio'), used, p, rand, diff)
-      : pick(fresh(inCat(cat)), used, p, rand, diff)
-        || pick(fresh(inCat(fallback[cat][0])), used, p, rand, diff)
-        || pick(fresh(inCat(fallback[cat][1])), used, p, rand, diff)
-        || pick(fresh(mainPool), used, p, rand, diff)
-        || pick(inCat(cat), used, p, rand, diff)
-        || pick(mainPool, used, p, rand, diff);
+      ? pick(fresh(inCat('cardio')), used, p, rand, diff, ageM) || pick(inCat('cardio'), used, p, rand, diff, ageM)
+      : pick(fresh(inCat(cat)), used, p, rand, diff, ageM)
+        || pick(fresh(inCat(fallback[cat][0])), used, p, rand, diff, ageM)
+        || pick(fresh(inCat(fallback[cat][1])), used, p, rand, diff, ageM)
+        || pick(fresh(mainPool), used, p, rand, diff, ageM)
+        || pick(inCat(cat), used, p, rand, diff, ageM)
+        || pick(mainPool, used, p, rand, diff, ageM);
     if (!e) continue;
     used.add(e.id);
     if (e.easier) used.add(e.easier);
@@ -387,7 +414,7 @@ export function buildWorkout(p, idx, A = {}) {
   const wantG = FOCUS_GROUPS[focus];
   const fit = (e) => e.muscles.some((m) => wantG.includes(MUSCLE_GROUP[m]));
   const pickPrep = (pool, n) => pool
-    .map((e) => ({ e, s: (fit(e) ? 2 : 0) + wrand() * 2.2 - (e.loud ? 0.8 : 0) }))
+    .map((e) => ({ e, s: (fit(e) ? 2 : 0) + wrand() * 2.2 - (e.loud ? 0.8 : 0) + ageP(e.id) * 0.2 }))
     .sort((a, b) => b.s - a.s).slice(0, n).map((x) => x.e);
   const onFloor = (e) => e.keys[0].pose.hip[1] < 60;
   const warmPool = avail.filter((e) => e.phases.includes('warmup'));
