@@ -582,7 +582,7 @@ const minuteChips = (sel, act = 'pick') => `<div class="seg six">${Object.keys(M
 // Aktuelles Workout. ov = andere Dauer nur für dieses Workout (gilt nur am gewählten Tag)
 function currentWorkout() {
   const c = S.current;
-  if (!c || c.idx !== S.planIdx || c.v !== 4 || (c.ov && c.ovDate !== today())) {
+  if (!c || c.idx !== S.planIdx || c.v !== 5 || (c.ov && c.ovDate !== today())) {
     S.current = buildWorkout(S.profile, S.planIdx, S.adapt);
     save();
   }

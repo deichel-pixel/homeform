@@ -346,7 +346,9 @@ export function buildWorkout(p, idx, A = {}) {
   const mainPool = avail.filter((e) => e.cats.length);
 
   // Format zuerst: es bestimmt, wie viele Übungen es werden
-  const format = FORMAT_ORDER[idx % FORMAT_ORDER.length];
+  // Die Zeit-Pyramide (Stufen ab 20 s) nur an Cardio-Tagen; an Krafttagen kommt stattdessen das nächste Format
+  let format = FORMAT_ORDER[idx % FORMAT_ORDER.length];
+  if (format === 'pyramid' && focus !== 'cardio') format = FORMAT_ORDER[(idx + 1) % FORMAT_ORDER.length];
   // Cardio-Tage: nur so viele Übungen, wie es verschiedene Cardio-Übungen gibt (Varianten zählen einmal)
   const cardioIds = new Set(mainPool.filter((x) => x.cats.includes('cardio')).map((x) => x.id));
   const maxN = focus === 'cardio' ? [...cardioIds].filter((id) => { const e = byId(id); return !(e.easier && cardioIds.has(e.easier)); }).length : Infinity;
@@ -428,7 +430,7 @@ export function buildWorkout(p, idx, A = {}) {
 
   const { blocks, blockRest, half } = makeBlocks(format, base, mainMin * 60, p.level, work, rest, roundRest, main.length, maxN);
   const db = allocate(p, main, A);
-  return { v: 4, idx, name, focus, diff, vol, format, work, rest, roundRest, blockRest, half, blocks, main, warmup, cooldown, ...db };
+  return { v: 5, idx, name, focus, diff, vol, format, work, rest, roundRest, blockRest, half, blocks, main, warmup, cooldown, ...db };
 }
 
 // =====================================================================
