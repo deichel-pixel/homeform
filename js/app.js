@@ -6,7 +6,7 @@ import { EXERCISES, byId, EQUIP_LABEL, PHASE_LABEL, MUSCLE_GROUP } from './exerc
 import {
   LEVELS, TAKT, MINUTES, FOCUS_LABEL, effDays, splitFor, splitName,
   buildWorkout, timeline, totalSecs, alternatives, bestAlternative,
-  describe, stepLabel, FORMAT_LABEL, FORMAT_INFO, continueIdx, rankedAlternatives,
+  describe, stepLabel, hardId, FORMAT_LABEL, FORMAT_INFO, continueIdx, rankedAlternatives,
   migrateProfile, allocate, adjWeights, itemLabel, dbItems, dbText, materials, trainedMuscles,
 } from './plan.js';
 import {
@@ -582,7 +582,7 @@ const minuteChips = (sel, act = 'pick') => `<div class="seg six">${Object.keys(M
 // Aktuelles Workout. ov = andere Dauer nur für dieses Workout (gilt nur am gewählten Tag)
 function currentWorkout() {
   const c = S.current;
-  if (!c || c.idx !== S.planIdx || c.v !== 5 || (c.ov && c.ovDate !== today())) {
+  if (!c || c.idx !== S.planIdx || c.v !== 6 || (c.ov && c.ovDate !== today())) {
     S.current = buildWorkout(S.profile, S.planIdx, S.adapt, S.seen);
     save();
   }
@@ -648,6 +648,8 @@ function group(list) {
   return [...m].map(([id, secs]) => ({ id, secs }));
 }
 
+// Abzeichen für die schwerere (kürzere) Übung
+const hardTag = (w) => `<span class="tag hard">Schwer · ${w.hard.secs} s</span>`;
 function exRow(id, sub, actions = '') {
   const e = byId(id);
   return `<div class="exrow">
@@ -663,7 +665,7 @@ function showPreview(keep = false) {
   const warm = group(w.warmup).map((x) => exRow(x.id, `${x.secs} s`)).join('');
   const row = (id) => {
     const e = byId(id);
-    return exRow(id, [e.muscles.slice(0, 2).join(', '), dbText(w, id), e.sides ? 'beide Seiten' : ''].filter(Boolean).join(' · '),
+    return exRow(id, [hardId(w) === id ? hardTag(w) : '', e.muscles.slice(0, 2).join(', '), dbText(w, id), e.sides ? 'beide Seiten' : ''].filter(Boolean).join(' · '),
       `<button class="swapbtn" data-act="swap" data-v="${id}" aria-label="${e.name} tauschen">⇄</button><button class="swapbtn" data-act="strike" data-v="${id}" aria-label="${e.name} rausstreichen">✕</button>`);
   };
   const rows = (idx) => idx.map((mi) => row(w.main[mi])).join('');
@@ -880,7 +882,7 @@ function renderPlayer() {
         <div class="row spread">
           <h2>${work ? '' : '<span class="muted small" style="display:block;font-weight:600">Als Nächstes</span>'}${e.name}</h2>
         </div>
-        ${dbText(w, id) ? `<div><span class="tag acc">🏋 ${dbText(w, id)}</span></div>` : ''}
+        ${hardId(w) === id || dbText(w, id) ? `<div class="row" style="gap:6px;flex-wrap:wrap">${hardId(w) === id ? hardTag(w) : ''}${dbText(w, id) ? `<span class="tag acc">🏋 ${dbText(w, id)}</span>` : ''}</div>` : ''}
         <p class="muted small" id="sidenote">${e.sides ? (work ? 'Nach der Hälfte piept es: dann Seite wechseln.' : 'Beide Seiten, Wechsel nach der Hälfte.') : tip}</p>
       </div>
       <div class="prow">

@@ -327,10 +327,30 @@ export function materials(p, w) {
   return out;
 }
 
+// Schwerere Übung (eine Stufe über der eigenen) für Einsteiger und Mittel, kürzer gemacht.
+// Liefert die Stufe oder 0, wenn es für dieses Level keine gibt.
+export const hardLevel = (p, diff = 0) => {
+  const l = p.level < 2 ? p.level + 2 + diff : 0;
+  return l >= 2 && l <= 3 ? l : 0;
+};
+// ID der schwereren Übung im Workout (nach einem Tausch auf eine normale Übung: keine)
+export function hardId(w) {
+  if (!w.hard || !w.main) return null;
+  const id = w.main[w.hard.idx];
+  return id && byId(id).level >= w.hard.lvl ? id : null;
+}
+const hardSlot = (w, id) => !!(w.hard && w.main && w.main.indexOf(id) === w.hard.idx);
+
 export function alternatives(p, w, id) {
   const ex = byId(id);
-  const avail = available(p, w.diff || 0);
   const inUse = new Set(w.main);
+  // Platz der schwereren Übung: zuerst andere schwere Übungen (bleiben kurz), nur ohne solche normale
+  if (hardSlot(w, id)) {
+    const hard = available(p, (w.diff || 0) + 1).filter((e) => e.level === w.hard.lvl && e.id !== id && !inUse.has(e.id)
+      && e.cats.some((c) => ex.cats.includes(c)));
+    if (hard.length) return hard;
+  }
+  const avail = available(p, w.diff || 0);
   let alts = avail.filter((e) => e.id !== id && !inUse.has(e.id) && e.cats.some((c) => ex.cats.includes(c)));
   if (alts.length < 2) alts = alts.concat(avail.filter((e) => e.cats.length && e.id !== id && !inUse.has(e.id) && !alts.includes(e)));
   return alts;
@@ -340,7 +360,7 @@ export function alternatives(p, w, id) {
 // Beste ähnliche Übung als Ersatz: gleiche Kategorie, passende Stufe, möglichst gleiche Muskeln
 export function rankedAlternatives(p, w, id) {
   const ex = byId(id);
-  const target = p.level + 1 + (w.diff || 0);
+  const target = hardSlot(w, id) ? w.hard.lvl : p.level + 1 + (w.diff || 0);
   const score = (e) => (e.cats[0] === ex.cats[0] ? 0 : 2) + Math.abs(e.level - target) * 0.8
     - e.muscles.filter((m) => ex.muscles.includes(m)).length * 0.6 + (e.equip === ex.equip ? 0 : 0.3) + (e.loud ? 0.5 : 0);
   return alternatives(p, w, id).sort((a, b) => score(a) - score(b));
@@ -379,6 +399,15 @@ export function buildWorkout(p, idx, A = {}, seen = {}) {
   const maxN = focus === 'cardio' ? [...cardioIds].filter((id) => { const e = byId(id); return !(e.easier && cardioIds.has(e.easier)); }).length : Infinity;
   const size = makeBlocks(format, base, mainMin * 60, p.level, work, rest, roundRest, null, maxN).n;
 
+  // Ab und zu (etwa jedes 2. Workout) eine schwerere Übung, dafür nur halb so lang.
+  // Nicht bei der Pyramide und nicht, wenn das letzte Workout „zu schwer“ war.
+  const hl = hardLevel(p, diff);
+  const hrand = rng(idx * 6007 + 3);
+  const wantHard = hl && format !== 'pyramid' && A.lastFb !== 'hard' && hrand() < 0.6;
+  const hardPool = wantHard ? available(p, diff + 1).filter((e) => e.level === hl && e.cats.length) : [];
+  const hardFrom = size > 1 ? 1 + Math.floor(hrand() * (size - 1)) : 0;
+  let hardIdx = null;
+
   // Keine Wiederholungen: erst unbenutzte Übungen der Kategorie, dann ähnliche, dann notfalls doppelt.
   // Leichte/schwere Variante derselben Übung (z. B. Knie-Liegestütz/Liegestütz) zählen als eine.
   const used = new Set();
@@ -391,15 +420,19 @@ export function buildWorkout(p, idx, A = {}, seen = {}) {
   // Jedes zweite Mal und erst ab 3 Übungen, sonst verdrängt sie bei kurzen Workouts die Zug-Übungen.
   // Bei reinen Ganzkörper-Plänen (2–3 Tage) ebenso, sonst kämen Unterarm-Übungen dort nie dran.
   if (['pull', 'upper', 'full'].includes(focus) && size >= 3 && Math.floor(idx / seq.length) % 2 === 1 && inCat('fore').length) slots[slots.length - 1] = 'fore';
-  for (const cat of slots) {
-    const e = focus === 'cardio'
+  for (const [si, cat] of slots.entries()) {
+    const hc = focus === 'cardio' ? 'cardio' : cat;
+    const h = hardPool.length && hardIdx === null && si >= hardFrom
+      ? pick(fresh(hardPool.filter((x) => x.cats.includes(hc))), used, p, rand, diff + 1, ageM) : null;
+    if (h) hardIdx = main.length;
+    const e = h || (focus === 'cardio'
       ? pick(fresh(inCat('cardio')), used, p, rand, diff, ageM) || pick(inCat('cardio'), used, p, rand, diff, ageM)
       : pick(fresh(inCat(cat)), used, p, rand, diff, ageM)
         || pick(fresh(inCat(fallback[cat][0])), used, p, rand, diff, ageM)
         || pick(fresh(inCat(fallback[cat][1])), used, p, rand, diff, ageM)
         || pick(fresh(mainPool), used, p, rand, diff, ageM)
         || pick(inCat(cat), used, p, rand, diff, ageM)
-        || pick(mainPool, used, p, rand, diff, ageM);
+        || pick(mainPool, used, p, rand, diff, ageM));
     if (!e) continue;
     used.add(e.id);
     if (e.easier) used.add(e.easier);
@@ -455,9 +488,11 @@ export function buildWorkout(p, idx, A = {}, seen = {}) {
   const lastO = [...cooldown].reverse().find((x) => x.id !== 'tricepStretch');
   if (over > 0 && lastO) lastO.secs = Math.max(20, lastO.secs - over);
 
-  const { blocks, blockRest, half } = makeBlocks(format, base, mainMin * 60, p.level, work, rest, roundRest, main.length, maxN);
+  const hard = hardIdx === null ? null : { idx: hardIdx, lvl: hl, secs: Math.max(15, r5(work / 2)) };
+  // Mit der kürzeren Übung neu planen, damit die Gesamtdauer wieder passt
+  const { blocks, blockRest, half } = makeBlocks(format, base, mainMin * 60, p.level, work, rest, roundRest, main.length, maxN, hard);
   const db = allocate(p, main, A);
-  return { v: 5, idx, name, focus, diff, vol, format, work, rest, roundRest, blockRest, half, blocks, main, warmup, cooldown, ...db };
+  return { v: 6, idx, name, focus, diff, vol, format, work, rest, roundRest, blockRest, half, blocks, main, warmup, cooldown, hard, ...db };
 }
 
 // =====================================================================
@@ -498,8 +533,10 @@ function mainSteps(w) {
   const steps = [];
   const B = w.blocks;
   const idAt = (bi, j) => (w.main ? w.main[B[bi].idx[j]] : B[bi].idx[j]);
+  // Schwerere Übung: kürzere Arbeitszeit (nach Tausch auf eine normale Übung wieder normal)
+  const hard = w.hard && (!w.main || byId(w.main[w.hard.idx]).level >= w.hard.lvl) ? w.hard : null;
   B.forEach((b, bi) => b.works.forEach((wk, s) => b.idx.forEach((mi, j) => {
-    steps.push({ kind: 'work', phase: 'main', id: idAt(bi, j), secs: wk, block: bi, set: s, j });
+    steps.push({ kind: 'work', phase: 'main', id: idAt(bi, j), secs: hard && mi === hard.idx ? hard.secs : wk, block: bi, set: s, j, hard: !!(hard && mi === hard.idx) });
     if (j < b.idx.length - 1) { steps.push({ kind: 'rest', phase: 'main', secs: b.rest, next: idAt(bi, j + 1) }); return; }
     const lastS = s === b.works.length - 1;
     if (lastS && bi === B.length - 1) return;
@@ -520,11 +557,11 @@ export const mainSecs = (w) => mainSteps(w).reduce((a, s) => a + s.secs, 0);
 // Kandidaten bauen und den nehmen, der am besten zur Zielzeit passt.
 // fixN: Anzahl Übungen steht schon fest (zweiter Aufruf mit der tatsächlichen Übungszahl)
 // maxN: höchstens so viele verschiedene Übungen (Cardio-Tag); „Viele Blöcke“ nimmt dann bis zu 4 Sätze
-function makeBlocks(format, base, target, level, work, rest, roundRest, fixN = null, maxN = Infinity) {
+function makeBlocks(format, base, target, level, work, rest, roundRest, fixN = null, maxN = Infinity, hard = null) {
   const setRest = level === 0 ? 45 : 30;
   const cands = [];
   const ns = (list) => (fixN ? [fixN] : list.filter((n) => n <= maxN).concat(list.every((n) => n > maxN) ? [Math.max(2, maxN)] : []));
-  const add = (c, n, extra = 0) => cands.push({ ...c, format, n, extra });
+  const add = (c, n, extra = 0) => cands.push({ ...c, format, n, extra, hard });
   if (format === 'circuit') {
     for (const n of ns([base])) {
       const all = [...Array(n).keys()];

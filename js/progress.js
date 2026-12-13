@@ -115,6 +115,7 @@ export function weeks(S) {
 // zu schwer: genau umgekehrt. passt: nichts ändern.
 export function applyFeedback(S, w, fb) {
   const A = (S.adapt ||= { vol: 0, diff: 0, w: {}, run: 0 });
+  A.lastFb = fb; // nach „zu schwer“ pausiert die schwerere Übung bis zum nächsten anderen Feedback
   if (fb !== 'easy' && fb !== 'hard') { A.run = 0; return; }
   const s = fb === 'easy' ? 1 : -1;
   A.vol = clamp(A.vol + s, -2, 3);

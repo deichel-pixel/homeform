@@ -139,7 +139,7 @@ export default {
   '„Nie mehr vorschlagen“ kannst du im Profil unter „Ausgeschlossene Übungen“ rückgängig machen.': 'You can undo “Never suggest again” in your profile under “Excluded exercises”.',
   'Mit deinen Geräten gibt es gerade keine passende Ersatzübung.': 'There is no suitable replacement with your equipment right now.',
   'Mit deinen Geräten gibt es gerade keine Alternative.': 'There is no alternative with your equipment right now.',
-  'Getauscht: {}': 'Swapped: {}',
+  'Getauscht: {}': 'Swapped: {}', 'Schwer · {} s': 'Hard · {} s',
 
   // Player
   '↔ Seite wechseln!': '↔ Switch sides!', 'Pause': 'Rest', 'Griff:': 'Grip:', 'Als Nächstes': 'Up next',

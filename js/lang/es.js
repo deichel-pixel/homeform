@@ -130,7 +130,7 @@ export default {
   '„Nie mehr vorschlagen“ kannst du im Profil unter „Ausgeschlossene Übungen“ rückgängig machen.': 'Puedes deshacer «No volver a sugerir» en tu perfil, en «Ejercicios excluidos».',
   'Mit deinen Geräten gibt es gerade keine passende Ersatzübung.': 'Con tu material no hay ahora mismo un ejercicio de sustitución adecuado.',
   'Mit deinen Geräten gibt es gerade keine Alternative.': 'Con tu material no hay ahora mismo ninguna alternativa.',
-  'Getauscht: {}': 'Cambiado: {}',
+  'Getauscht: {}': 'Cambiado: {}', 'Schwer · {} s': 'Difícil · {} s',
 
   // Reproductor
   '↔ Seite wechseln!': '↔ ¡Cambia de lado!', 'Pause': 'Descanso', 'Griff:': 'Agarre:', 'Als Nächstes': 'A continuación',
