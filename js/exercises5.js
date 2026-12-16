@@ -1,6 +1,8 @@
 // HomeForm – mehr Abwechslung beim Aufwärmen (15) und Dehnen (15)
 // Gleiches Format wie exercises.js. Aufwärmen: 30 s, Dehnen: gehalten (hold), 40 s bzw. 60 s mit Seitenwechsel.
 
+import { armSwingKeys } from './motion.js';
+
 const ST = (o = {}) => ({ hip: [0, 93], torso: 0, aL: { h: [2, 91] }, aR: { h: [6, 91] }, lL: { f: [-3, 7] }, lR: { f: [3, 7] }, ...o });
 const FS = (o = {}) => ({ hip: [0, 93], torso: 0, aL: { h: [-27, 92] }, aR: { h: [27, 92] }, lL: { f: [-11, 7] }, lR: { f: [11, 7] }, ...o });
 // Rückenlage (Kopf links), Beine aufgestellt
@@ -44,14 +46,9 @@ export const EXERCISES5 = [
     id: 'armSwings', name: 'Arme öffnen und kreuzen', equip: 'none', level: 1,
     muscles: ['Brust', 'Schultern', 'oberer Rücken'], phases: ['warmup'], stress: [],
     tips: ['Locker stehen, Knie leicht gebeugt', 'Gestreckte Arme auf Schulterhöhe weit zur Seite öffnen, Brust raus', 'Dann vor der Brust überkreuzen wie eine Umarmung, einmal rechts oben, einmal links oben', 'Schwungvoll, aber ohne Ruck'],
-    view: 'front', cycle: 2600, box: { y0: -4 }, yaw: 45,
+    view: 'front', cycle: 2800, ease: 'linear', box: { y0: -4 }, yaw: 65,
     // offen → gekreuzt (rechter Arm oben) → offen → gekreuzt (linker Arm oben); Arme bleiben gestreckt
-    keys: [
-      { t: 0, pose: FS({ hip: [0, 91], aL: { h: [-80, 134], z: -8, str: true }, aR: { h: [80, 134], z: -8, str: true } }) },
-      { t: 0.25, pose: FS({ hip: [0, 92], aL: { h: [22, 124], z: 52, str: true }, aR: { h: [-22, 132], z: 56, str: true } }) },
-      { t: 0.5, pose: FS({ hip: [0, 91], aL: { h: [-80, 134], z: -8, str: true }, aR: { h: [80, 134], z: -8, str: true } }) },
-      { t: 0.75, pose: FS({ hip: [0, 92], aL: { h: [22, 132], z: 56, str: true }, aR: { h: [-22, 124], z: 52, str: true } }) },
-    ],
+    keys: armSwingKeys(),
   },
   {
     id: 'sideReach', name: 'Seitliches Strecken', equip: 'none', level: 1,

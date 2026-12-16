@@ -2,7 +2,7 @@
 export default {
   squat: ['Squat', ['Feet shoulder-width apart, toes slightly out', 'Weight on your heels', 'Back straight, chest up', 'As deep as you can go with clean form']],
   pushup: ['Push-up', ['Hands slightly wider than your shoulders', 'Body forms a straight line', 'Elbows about 45° from your body', 'Chest almost to the floor']],
-  kneePushup: ['Knee push-up', ['Knees on a soft surface', 'Straight line from knees to head', 'Lower slowly, push up powerfully']],
+  kneePushup: ['Knee push-up', ['Knees on a soft surface, feet up and crossed', 'Straight line from knees to head', 'Lower slowly, push up powerfully']],
   plank: ['Forearm plank', ['Elbows under your shoulders', 'Brace your abs and glutes', 'No arched back, hips not too high', 'Keep breathing calmly']],
   pullup: ['Pull-up', ['Hands slightly wider than shoulder-width', 'Pull your shoulder blades down', 'Chin over the bar', 'Lower all the way with control']],
   jumpingJack: ['Jumping jack', ['Land softly on the balls of your feet', 'Arms straight overhead', 'Steady rhythm']],

@@ -4,6 +4,8 @@
 //   dbN: 1        braucht nur eine Hantel (einarmig)
 //   loud: true    mit Sprüngen (Planer nimmt sie seltener)
 
+import { stepJackKeys } from './motion.js';
+
 const ST = (o = {}) => ({ hip: [0, 93], torso: 0, aL: { h: [2, 91] }, aR: { h: [6, 91] }, lL: { f: [-3, 7] }, lR: { f: [3, 7] }, ...o });
 const FS = (o = {}) => ({ hip: [0, 93], torso: 0, aL: { h: [-27, 92] }, aR: { h: [27, 92] }, lL: { f: [-11, 7] }, lR: { f: [11, 7] }, ...o });
 const SUP = (o = {}) => ({ hip: [-3, 13], torso: -92, head: 6, aL: { h: [8, 5] }, aR: { h: [10, 5] }, lL: { f: [36, 8], ft: -5 }, lR: { f: [39, 8], ft: -5 }, ...o });
@@ -46,13 +48,6 @@ function shuffleKeys() {
     }),
   }));
 }
-
-// Hampelmann-Bogen für die Arme (wie in exercises.js)
-const jjArm = (deg) => {
-  const r = 80, a = (deg * Math.PI) / 180;
-  return { L: [-19 + Math.cos(a) * r, 145 + Math.sin(a) * r], R: [19 - Math.cos(a) * r, 145 + Math.sin(a) * r] };
-};
-const UP = jjArm(105), DOWN = jjArm(-100);
 
 // Hantel hängt neben der Hüfte (Hände folgen der Hüfte)
 const hangHands = (hu, hv) => ({ aL: { h: [hu + 2, hv - 2] }, aR: { h: [hu + 6, hv - 2] } });
@@ -113,13 +108,8 @@ export const EXERCISES4 = [
     id: 'stepJacks', name: 'Step-Jacks', equip: 'none', level: 1,
     muscles: ['Ganzkörper', 'Ausdauer'], phases: ['warmup', 'main'], stress: [],
     tips: ['Hampelmann ohne Sprung: ein Fuß tippt zur Seite', 'Gleichzeitig beide Arme über den Kopf', 'Zurück zur Mitte, dann die andere Seite', 'Zügig im Rhythmus, leise für Nachbarn'],
-    view: 'front', cycle: 2200, box: { y0: -4 },
-    keys: [
-      { t: 0, pose: FS({ aL: { h: DOWN.L }, aR: { h: DOWN.R } }) },
-      { t: 0.25, pose: FS({ hip: [9, 91], aL: { h: UP.L }, aR: { h: UP.R }, lR: { f: [42, 7] } }) },
-      { t: 0.5, pose: FS({ aL: { h: DOWN.L }, aR: { h: DOWN.R } }) },
-      { t: 0.75, pose: FS({ hip: [-9, 91], aL: { h: UP.L }, aR: { h: UP.R }, lL: { f: [-42, 7] } }) },
-    ],
+    view: 'front', cycle: 2400, ease: 'linear', box: { y0: -4 },
+    keys: stepJackKeys(),
   },
   {
     id: 'speedSquat', name: 'Speed-Kniebeugen', equip: 'none', level: 1,

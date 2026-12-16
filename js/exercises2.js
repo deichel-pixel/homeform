@@ -1,6 +1,8 @@
 // HomeForm – Übungen Phase 3 (57 weitere)
 // Gleiches Format wie exercises.js. Requisiten (Stuhl, Kiste, Tisch, Wand) als props, Bänder als band.
 
+import { jumpSquatKeys, inchwormKeys } from './motion.js';
+
 const ST = (o = {}) => ({ hip: [0, 93], torso: 0, aL: { h: [2, 91] }, aR: { h: [6, 91] }, lL: { f: [-3, 7] }, lR: { f: [3, 7] }, ...o });
 const FS = (o = {}) => ({ hip: [0, 93], torso: 0, aL: { h: [-27, 92] }, aR: { h: [27, 92] }, lL: { f: [-11, 7] }, lR: { f: [11, 7] }, ...o });
 const PU_FEET = { lL: { f: [-92.5, 15], ft: -65 }, lR: { f: [-90, 15], ft: -65 } };
@@ -284,13 +286,8 @@ export const EXERCISES2 = [
     id: 'jumpSquat', name: 'Sprungkniebeuge', equip: 'none', level: 2,
     muscles: ['Beine', 'Po', 'Ausdauer'], phases: ['main'], stress: ['knee'], harder: null, easier: 'squat',
     tips: ['Tief in die Kniebeuge', 'Explosiv nach oben springen', 'Weich auf den Fußballen landen', 'Arme schwingen mit'],
-    view: 'side', cycle: 2000,
-    keys: [
-      { t: 0, pose: ST({ hip: [-28, 54], torso: 40, aL: { h: [-30, 70] }, aR: { h: [-27, 70] } }) },
-      { t: 0.3, pose: ST({ aL: { h: [20, 180] }, aR: { h: [23, 180] } }) },
-      { t: 0.45, pose: ST({ hip: [0, 115], aL: { h: [16, 196] }, aR: { h: [19, 196] }, lL: { f: [-4, 29], ft: -60 }, lR: { f: [2, 29], ft: -60 } }) },
-      { t: 0.65, pose: ST({ aL: { h: [20, 160] }, aR: { h: [23, 160] } }) },
-    ],
+    view: 'side', cycle: 2100, ease: 'linear', box: { h: 232 },
+    keys: jumpSquatKeys(),
   },
   {
     id: 'wallSit', name: 'Wandsitzen', equip: 'none', level: 1,
@@ -507,16 +504,8 @@ export const EXERCISES2 = [
     id: 'inchworm', name: 'Inchworm', equip: 'none', level: 2,
     muscles: ['hintere Oberschenkel', 'Schultern', 'Core'], phases: ['warmup'], stress: ['wrist', 'back'],
     tips: ['Aus dem Stand nach vorn beugen, Hände zum Boden', 'Mit gestreckten Armen Hand für Hand bis in die Plank laufen', 'Kurz halten, Körper gerade, dann zurück zu den Füßen laufen', 'Knie dürfen leicht gebeugt sein'],
-    view: 'side', cycle: 6500, box: { x0: -40, w: 210 },
-    keys: [
-      { t: 0, pose: ST() },
-      { t: 0.15, pose: { hip: [-8, 90], torso: 150, head: -10, aL: { h: [54, 3] }, aR: { h: [54, 3] }, lL: { f: [0, 7] }, lR: { f: [3, 7] } } },
-      { t: 0.32, pose: { hip: [40, 80], torso: 115, head: -8, aL: { h: [90, 3] }, aR: { h: [90, 3] }, lL: { f: [0, 9], ft: -40 }, lR: { f: [3, 9], ft: -40 } } },
-      { t: 0.48, pose: { hip: [82.4, 41.3], torso: 72.4, head: -8, aL: { h: [132, 3] }, aR: { h: [132, 3] }, lL: { f: [0, 15], ft: -65 }, lR: { f: [3, 15], ft: -65 } } },
-      { t: 0.58, pose: { hip: [82.4, 41.3], torso: 72.4, head: -8, aL: { h: [132, 3] }, aR: { h: [132, 3] }, lL: { f: [0, 15], ft: -65 }, lR: { f: [3, 15], ft: -65 } } },
-      { t: 0.73, pose: { hip: [40, 80], torso: 115, head: -8, aL: { h: [90, 3] }, aR: { h: [90, 3] }, lL: { f: [0, 9], ft: -40 }, lR: { f: [3, 9], ft: -40 } } },
-      { t: 0.88, pose: { hip: [-8, 90], torso: 150, head: -10, aL: { h: [54, 3] }, aR: { h: [54, 3] }, lL: { f: [0, 7] }, lR: { f: [3, 7] } } },
-    ],
+    view: 'side', cycle: 9000, ease: 'linear', box: { x0: -48, w: 228 },
+    keys: inchwormKeys(),
   },
   // ---------- Dehnen ----------
   {
@@ -610,7 +599,8 @@ export const EXERCISES2 = [
     muscles: ['hintere Schultern', 'oberer Rücken'], phases: ['main', 'warmup'], stress: [],
     tips: ['Band schulterbreit vor der Brust greifen', 'Arme gestreckt zur Seite ziehen', 'Schulterblätter zusammen', 'Kontrolliert zurück'],
     view: 'front', cycle: 2200, band: 'hands', yaw: 50,
-    keys: two(FS({ aL: { h: [-16, 140], z: 50 }, aR: { h: [16, 140], z: 50 } }), FS({ aL: { h: [-70, 142], z: 12 }, aR: { h: [70, 142], z: 12 } })),
+    // Arme bleiben gestreckt auf Schulterhöhe: von vorn zur Seite
+    keys: two(FS({ aL: { h: [-19, 141], z: 55, str: true }, aR: { h: [19, 141], z: 55, str: true } }), FS({ aL: { h: [-73, 141], z: 12, str: true }, aR: { h: [73, 141], z: 12, str: true } })),
   },
   {
     id: 'bandCurl', name: 'Bizeps-Curls mit Band', equip: 'band', level: 1,

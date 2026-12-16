@@ -405,7 +405,6 @@ export function buildWorkout(p, idx, A = {}, seen = {}) {
   const hrand = rng(idx * 6007 + 3);
   const wantHard = hl && format !== 'pyramid' && A.lastFb !== 'hard' && hrand() < 0.6;
   const hardPool = wantHard ? available(p, diff + 1).filter((e) => e.level === hl && e.cats.length) : [];
-  const hardFrom = size > 1 ? 1 + Math.floor(hrand() * (size - 1)) : 0;
   let hardIdx = null;
 
   // Keine Wiederholungen: erst unbenutzte Übungen der Kategorie, dann ähnliche, dann notfalls doppelt.
@@ -420,19 +419,32 @@ export function buildWorkout(p, idx, A = {}, seen = {}) {
   // Jedes zweite Mal und erst ab 3 Übungen, sonst verdrängt sie bei kurzen Workouts die Zug-Übungen.
   // Bei reinen Ganzkörper-Plänen (2–3 Tage) ebenso, sonst kämen Unterarm-Übungen dort nie dran.
   if (['pull', 'upper', 'full'].includes(focus) && size >= 3 && Math.floor(idx / seq.length) % 2 === 1 && inCat('fore').length) slots[slots.length - 1] = 'fore';
+  // Schwerere Übung vorab festlegen: die am längsten fehlende, die zu einem Platz von heute passt (nicht der erste).
+  const catAt = (si) => (focus === 'cardio' ? 'cardio' : slots[si]);
+  const hardSlots = (e) => slots.map((_, si) => si).filter((si) => (si > 0 || slots.length === 1) && e.cats.includes(catAt(si)));
+  const hardEx = pick(hardPool.filter((e) => hardSlots(e).length), used, p, rand, diff + 1, ageM);
+  let hardAt = -1;
+  if (hardEx) {
+    const at = hardSlots(hardEx);
+    hardAt = at[Math.floor(hrand() * at.length)];
+    for (const id of [hardEx.id, hardEx.easier, hardEx.harder]) if (id) used.add(id);
+  }
+  // Kleine Auswahl (z. B. Ziehen ohne Geräte): Ist die Kategorie heute schon dran und wäre es wieder eine
+  // Übung vom letzten Mal, geht der Platz an eine ähnliche Kategorie. So wiederholt sich weniger direkt.
+  const hadCat = new Set();
+  const notStale = (list, cat) => (hadCat.has(cat) ? list.filter((e) => ageM(e.id) > 1) : list);
   for (const [si, cat] of slots.entries()) {
-    const hc = focus === 'cardio' ? 'cardio' : cat;
-    const h = hardPool.length && hardIdx === null && si >= hardFrom
-      ? pick(fresh(hardPool.filter((x) => x.cats.includes(hc))), used, p, rand, diff + 1, ageM) : null;
-    if (h) hardIdx = main.length;
-    const e = h || (focus === 'cardio'
+    const isHard = si === hardAt;
+    if (isHard) hardIdx = main.length;
+    const e = isHard ? hardEx : (focus === 'cardio'
       ? pick(fresh(inCat('cardio')), used, p, rand, diff, ageM) || pick(inCat('cardio'), used, p, rand, diff, ageM)
-      : pick(fresh(inCat(cat)), used, p, rand, diff, ageM)
-        || pick(fresh(inCat(fallback[cat][0])), used, p, rand, diff, ageM)
+      : pick(notStale(fresh(inCat(cat)), cat), used, p, rand, diff, ageM)
+        || pick(notStale(fresh(inCat(fallback[cat][0])), fallback[cat][0]), used, p, rand, diff, ageM)
         || pick(fresh(inCat(fallback[cat][1])), used, p, rand, diff, ageM)
         || pick(fresh(mainPool), used, p, rand, diff, ageM)
         || pick(inCat(cat), used, p, rand, diff, ageM)
         || pick(mainPool, used, p, rand, diff, ageM));
+    hadCat.add(cat);
     if (!e) continue;
     used.add(e.id);
     if (e.easier) used.add(e.easier);

@@ -14,6 +14,9 @@ const stand = (o = {}) => ({
   lL: { f: [-3, 7] }, lR: { f: [3, 7] },
   ...o,
 });
+const KNEE_FEET = {
+  lL: { f: [-66, 42], z: 3, k: [-47, 3], kz: -9, ft: 150 }, lR: { f: [-64, 39], z: -3, k: [-47, 3], kz: 9, ft: 150 },
+};
 const frontStand = (o = {}) => ({
   hip: [0, 93], torso: 0,
   aL: { h: [-27, 92] }, aR: { h: [27, 92] },
@@ -74,11 +77,12 @@ export const EXERCISES = [
     id: 'kneePushup', name: 'Knie-Liegestütz', equip: 'none', level: 1,
     muscles: ['Brust', 'Trizeps', 'Schultern'], phases: ['main'], stress: ['wrist'],
     easier: null, harder: 'pushup',
-    tips: ['Knie auf einer weichen Unterlage', 'Linie von Knie bis Kopf gerade', 'Langsam runter, kräftig hoch'],
-    view: 'side', cycle: 2200, box: { x0: -115 },
+    tips: ['Knie auf einer weichen Unterlage, Füße hoch und gekreuzt', 'Linie von Knie bis Kopf gerade', 'Langsam runter, kräftig hoch'],
+    view: 'side', cycle: 2400, box: { x0: -115 },
+    // Knie sind der Drehpunkt (k), Unterschenkel zeigen nach oben, Füße gekreuzt
     keys: [
-      { t: 0, pose: { hip: [-11, 28.8], torso: 57.3, head: -8, aL: { h: [33, 3] }, aR: { h: [37, 3] }, lL: { f: [-85, 26.5], ft: 150 }, lR: { f: [-83, 26.5], ft: 150 } } },
-      { t: 0.5, pose: { hip: [-4.9, 13.7], torso: 78.6, head: -8, aL: { h: [33, 3] }, aR: { h: [37, 3] }, lL: { f: [-85.2, 26.5], ft: 150 }, lR: { f: [-83.2, 26.5], ft: 150 } } },
+      { t: 0, pose: { hip: [-11, 28.2], torso: 55, head: -8, aL: { h: [33, 3] }, aR: { h: [35, 3] }, ...KNEE_FEET } },
+      { t: 0.5, pose: { hip: [-4.7, 15.1], torso: 74, head: -8, aL: { h: [33, 3], kp: [5, 34], kpz: -50 }, aR: { h: [35, 3], kp: [5, 34], kpz: 50 }, ...KNEE_FEET } },
     ],
   },
   {
@@ -206,10 +210,11 @@ export const EXERCISES = [
     muscles: ['hintere Oberschenkel', 'unterer Rücken'], phases: ['cooldown'], stress: ['back'], hold: true,
     tips: ['Knie dürfen leicht gebeugt sein', 'Oberkörper locker hängen lassen', 'Mit jedem Ausatmen etwas tiefer'],
     view: 'side', cycle: 7000,
+    // Arme hängen gestreckt unter den Schultern
     keys: [
-      { t: 0, pose: stand() },
-      { t: 0.25, pose: { hip: [-8, 90], torso: 118, cb: 30, head: -10, aL: { h: [24, 4], b: 1 }, aR: { h: [27, 4], b: 1 }, lL: { f: [0, 7] }, lR: { f: [3, 7] } } },
-      { t: 0.8, pose: { hip: [-10, 90], torso: 135, cb: 32, head: -10, aL: { h: [20, 4], b: 1 }, aR: { h: [23, 4], b: 1 }, lL: { f: [0, 7] }, lR: { f: [3, 7] } } },
+      { t: 0, pose: stand({ aL: { h: [2, 91], str: true }, aR: { h: [6, 91], str: true } }) },
+      { t: 0.25, pose: { hip: [-8, 90], torso: 106, cb: 24, head: 4, aL: { h: [34, 8], str: true }, aR: { h: [37, 8], str: true }, lL: { f: [-3, 7] }, lR: { f: [3, 7] } } },
+      { t: 0.8, pose: { hip: [-10, 90], torso: 114, cb: 30, head: 10, aL: { h: [27, 2], str: true }, aR: { h: [30, 2], str: true }, lL: { f: [-3, 7] }, lR: { f: [3, 7] } } },
     ],
   },
   // ---------- Phase 2: weitere Übungen ----------

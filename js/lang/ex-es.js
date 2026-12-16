@@ -2,7 +2,7 @@
 export default {
   squat: ['Sentadilla', ['Pies a la anchura de los hombros, puntas algo hacia fuera', 'Peso en los talones', 'Espalda recta, pecho fuera', 'Tan abajo como puedas con buena técnica']],
   pushup: ['Flexión', ['Manos algo más abiertas que los hombros', 'El cuerpo forma una línea recta', 'Codos a unos 45° del cuerpo', 'Pecho casi hasta el suelo']],
-  kneePushup: ['Flexión de rodillas', ['Rodillas sobre una superficie blanda', 'Línea recta de rodillas a cabeza', 'Baja despacio, sube con fuerza']],
+  kneePushup: ['Flexión de rodillas', ['Rodillas sobre una superficie blanda, pies arriba y cruzados', 'Línea recta de rodillas a cabeza', 'Baja despacio, sube con fuerza']],
   plank: ['Plancha', ['Codos debajo de los hombros', 'Aprieta abdomen y glúteos', 'Sin arquear la espalda, cadera no demasiado alta', 'Sigue respirando con calma']],
   pullup: ['Dominada', ['Manos algo más abiertas que los hombros', 'Lleva las escápulas hacia abajo', 'Barbilla por encima de la barra', 'Baja del todo con control']],
   jumpingJack: ['Jumping jack', ['Aterriza suave sobre la parte delantera del pie', 'Brazos estirados por encima de la cabeza', 'Ritmo constante']],
