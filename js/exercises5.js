@@ -1,7 +1,7 @@
 // HomeForm – mehr Abwechslung beim Aufwärmen (15) und Dehnen (15)
 // Gleiches Format wie exercises.js. Aufwärmen: 30 s, Dehnen: gehalten (hold), 40 s bzw. 60 s mit Seitenwechsel.
 
-import { armSwingKeys } from './motion.js';
+import { armSwingKeys, ytwKeys } from './motion.js';
 
 const ST = (o = {}) => ({ hip: [0, 93], torso: 0, aL: { h: [2, 91] }, aR: { h: [6, 91] }, lL: { f: [-3, 7] }, lR: { f: [3, 7] }, ...o });
 const FS = (o = {}) => ({ hip: [0, 93], torso: 0, aL: { h: [-27, 92] }, aR: { h: [27, 92] }, lL: { f: [-11, 7] }, lR: { f: [11, 7] }, ...o });
@@ -372,9 +372,58 @@ export const EXERCISES5 = [
       { t: 0.82, pose: ST({ hip: [4.5, 104], aL: { h: [13, 98] }, aR: { h: [15, 98] }, lL: { f: [4.6, 17.9], ft: -58 }, lR: { f: [10.6, 17.9], ft: -58 } }) },
     ],
   },
+  // =================== Workout: Ziehen ohne Geräte ===================
+  {
+    id: 'proneYTW', name: 'Y-T-W in Bauchlage', equip: 'none', level: 1,
+    muscles: ['oberer Rücken', 'hintere Schultern'], phases: ['main'], stress: ['back', 'shoulder'],
+    tips: ['Bauchlage, Brust leicht anheben, Blick zum Boden', 'Arme schräg nach vorn (Y), dann zur Seite (T), dann Ellbogen an die Rippen (W)', 'Jede Position kurz halten, Schulterblätter zusammenziehen', 'Arme bleiben die ganze Zeit in der Luft'],
+    view: 'side', cycle: 6500, ease: 'linear', box: { x0: -105, w: 240 }, yaw: 55, top: true,
+    keys: ytwKeys(),
+  },
+  {
+    id: 'pronePulldown', name: 'Latzug in Bauchlage', equip: 'none', level: 1,
+    muscles: ['Rücken', 'oberer Rücken', 'Bizeps'], phases: ['main'], stress: ['back'],
+    tips: ['Bauchlage, Arme lang nach vorn, Brust leicht anheben', 'Ellbogen kräftig zu den Rippen ziehen, als würdest du eine Stange heranziehen', 'Schulterblätter nach hinten unten, kurz halten', 'Hände bleiben in der Luft, langsam wieder strecken'],
+    view: 'side', cycle: 2800, box: { x0: -105, w: 240 }, yaw: 45, top: true,
+    keys: two(
+      { hip: [0, 13], torso: 88, cb: -8, head: 2, aL: { h: [104, 24], z: -31, kp: [14, 24], kpz: -50 }, aR: { h: [104, 24], z: 31, kp: [14, 24], kpz: 50 }, lL: { f: [-87, 10], ft: 195 }, lR: { f: [-87, 10], ft: 195 } },
+      { hip: [0, 13], torso: 86, cb: -16, head: 4, aL: { h: [54, 28], z: -38, kp: [14, 26], kpz: -44 }, aR: { h: [54, 28], z: 38, kp: [14, 26], kpz: 44 }, lL: { f: [-87, 10], ft: 195 }, lR: { f: [-87, 10], ft: 195 } },
+    ),
+  },
+  {
+    id: 'elbowDrive', name: 'Ellbogen-Drücken in Rückenlage', equip: 'none', level: 1,
+    muscles: ['oberer Rücken', 'hintere Schultern'], phases: ['main'], stress: [],
+    tips: ['Rückenlage, Füße aufgestellt, Ellbogen neben den Rippen, Fäuste zur Decke', 'Ellbogen fest in den Boden drücken, bis sich der obere Rücken hebt', 'Schulterblätter zusammenziehen und kurz halten', 'Po bleibt am Boden, Nacken locker'],
+    view: 'side', cycle: 3000, yaw: 35,
+    keys: two(
+      SUP({ aL: { h: [-31, 31], z: -34, k: [-31, 4], kz: -34 }, aR: { h: [-31, 31], z: 34, k: [-31, 4], kz: 34 } }),
+      SUP({ torso: -86, cb: 10, head: -4, aL: { h: [-34, 31], z: -33, k: [-34, 4], kz: -33 }, aR: { h: [-34, 31], z: 33, k: [-34, 4], kz: 33 } }),
+    ),
+  },
+  {
+    id: 'towelRow', name: 'Handtuch-Rudern im Sitzen', equip: 'none', level: 1,
+    muscles: ['Rücken', 'hintere Schultern', 'Bizeps'], phases: ['main'], stress: [],
+    tips: ['Aufrecht sitzen, Handtuch etwas breiter als die Schultern greifen', 'Das Handtuch die ganze Zeit kräftig auseinanderziehen', 'So gespannt zur Brust rudern, Ellbogen nach hinten', 'Unter Spannung langsam wieder nach vorn'],
+    view: 'side', cycle: 2800, yaw: 40, box: { x0: -80 }, band: 'hands', towel: true,
+    keys: two(
+      SIT({ aL: { h: [56, 62], z: -25, kp: [-10, 40], kpz: -60 }, aR: { h: [56, 62], z: 25, kp: [-10, 40], kpz: 60 } }),
+      SIT({ torso: -3, aL: { h: [16, 49], z: -25, kp: [-40, 46], kpz: -52 }, aR: { h: [16, 49], z: 25, kp: [-40, 46], kpz: 52 } }),
+    ),
+  },
+  {
+    id: 'doorRow', name: 'Rudern am Türrahmen', equip: 'none', level: 1,
+    muscles: ['Rücken', 'Bizeps'], phases: ['main'], stress: [],
+    tips: ['Nur an einem stabilen Türrahmen, rutschfeste Schuhe oder barfuß', 'Rahmen mit beiden Händen greifen, Füße nah heran, nach hinten lehnen', 'Brust zum Rahmen ziehen, Körper bleibt gerade', 'Langsam zurück, je weiter du dich lehnst, desto schwerer'],
+    view: 'side', cycle: 2800, yaw: 30, props: [{ u0: 23, u1: 31, v0: 0, v1: 204, w0: -5, w1: 5 }],
+    keys: two(
+      ST({ hip: [-17.8, 90.4], torso: -14, head: 8, aL: { h: [21, 118], z: -6, kp: [-40, 105], kpz: -40 }, aR: { h: [21, 125], z: 6, kp: [-40, 105], kpz: 40 }, lL: { f: [1, 7] }, lR: { f: [5, 7] } }),
+      ST({ hip: [0, 92.8], torso: -2, head: 2, aL: { h: [21, 118], z: -6, kp: [-40, 105], kpz: -40 }, aR: { h: [21, 125], z: 6, kp: [-40, 105], kpz: 40 }, lL: { f: [1, 7] }, lR: { f: [5, 7] } }),
+    ),
+  },
 ];
 
 // Aufwärmen und Dehnen haben keine Workout-Kategorie
 export const CATS5 = Object.fromEntries(EXERCISES5.map((e) => [e.id, []]));
 CATS5.toeSquat = ['legs'];
 CATS5.squatCalfRaise = ['legs'];
+for (const id of ['proneYTW', 'pronePulldown', 'elbowDrive', 'towelRow', 'doorRow']) CATS5[id] = ['pull'];

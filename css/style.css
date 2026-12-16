@@ -127,6 +127,7 @@ svg.fig circle.hot.far { fill: #a8521c; }
 svg.fig path.fig-prop { fill: #2a2e38; stroke: #3d4350; stroke-width: 2; stroke-linejoin: round; }
 .fig-band { stroke: #3ecf8e; stroke-width: 2.5; fill: none; }
 svg.fig .fig-band.far { stroke: #2a8a60; }
+svg.fig .fig-band.towel { stroke: #7fb2e5; stroke-width: 5; stroke-linecap: round; }
 svg.fig .fig-dbp { stroke: #a9b1bf; stroke-width: 12; }
 svg.fig .fig-db.far, svg.fig .fig-dbp.far { stroke: #59606d; }
 .anglebar { display: flex; gap: 6px; justify-content: center; flex-wrap: wrap; margin-top: 10px; }

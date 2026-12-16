@@ -1,4 +1,4 @@
-// HomeForm – Übungen (23 hier, 57 in exercises2.js, 12 in exercises3.js, 23 in exercises4.js, 30 in exercises5.js = 145)
+// HomeForm – Übungen (23 hier, 57 in exercises2.js, 12 in exercises3.js, 23 in exercises4.js, 37 in exercises5.js = 152)
 import { EXERCISES2, CATS2 } from './exercises2.js';
 import { EXERCISES3, CATS3 } from './exercises3.js';
 import { EXERCISES4, CATS4 } from './exercises4.js';
@@ -313,7 +313,7 @@ const CATS = {
 // Mit Sprüngen (laut für Nachbarn): der Planer nimmt sie seltener
 const LOUD = ['jumpingJack', 'highKnees', 'burpee', 'skaters', 'buttKicks', 'plankJacks', 'jumpSquat'];
 // Was man außer Hanteln, Stange und Band noch braucht (für die Materialkarte)
-const GEAR = { chairDip: 'Stuhl', tableRow: 'stabiler Tisch', wallSit: 'Wand', stepUp: 'Stufe oder Kiste', inclinePushup: 'Stuhl oder Sofa', declinePushup: 'Stuhl oder Sofa', bulgarianSplitSquat: 'Stuhl oder Sofa', tuckLSit: '2 Bücherstapel' };
+const GEAR = { chairDip: 'Stuhl', tableRow: 'stabiler Tisch', wallSit: 'Wand', stepUp: 'Stufe oder Kiste', inclinePushup: 'Stuhl oder Sofa', declinePushup: 'Stuhl oder Sofa', bulgarianSplitSquat: 'Stuhl oder Sofa', tuckLSit: '2 Bücherstapel', towelRow: 'Handtuch', doorRow: 'stabiler Türrahmen' };
 for (const e of EXERCISES) {
   e.cats = CATS[e.id] || [];
   if (LOUD.includes(e.id)) e.loud = true;

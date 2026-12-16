@@ -79,3 +79,11 @@ export const armSwingKeys = () => sampled(32, (u) => {
   const arm = (sg) => ({ h: [sg * (19 + Math.sin(a) * 55), 141 + sg * top], z: Math.cos(a) * 55, str: true });
   return { hip: [0, 91 + c], torso: 0, aL: arm(-1), aR: arm(1), lL: { f: [-11, 7] }, lR: { f: [11, 7] } };
 });
+
+// Y-T-W in Bauchlage: Arme schräg nach vorn (Y), zur Seite (T), Ellbogen an die Rippen (W)
+export const ytwKeys = () => sampled(40, (u) => {
+  const toT = ramp(u, 0.16, 0.34), toW = ramp(u, 0.48, 0.62), back = ramp(u, 0.78, 0.96);
+  const a = mix(mix(mix(32, 88, toT), 62, toW), 32, back) * R, reach = mix(mix(55, 25, toW), 55, back);
+  const arm = (sg) => ({ h: [51 + Math.cos(a) * reach, 27], z: sg * (19 + Math.sin(a) * reach), kp: [14, 27], kpz: sg * 62 });
+  return { hip: [0, 13], torso: 87, cb: -12, head: 4, aL: arm(-1), aR: arm(1), lL: { f: [-87, 10], ft: 195 }, lR: { f: [-87, 10], ft: 195 } };
+});

@@ -279,7 +279,7 @@ export default {
   'Hantelgewichte angepasst bei {} Übungen': 'Dumbbell weights adjusted for {} exercises',
 
   // Gear (exercises.js)
-  'Stuhl': 'Chair', 'stabiler Tisch': 'sturdy table', 'Wand': 'Wall', 'Stufe oder Kiste': 'Step or box',
+  'Stuhl': 'Chair', 'Handtuch': 'Towel', 'stabiler Türrahmen': 'sturdy door frame', 'stabiler Tisch': 'sturdy table', 'Wand': 'Wall', 'Stufe oder Kiste': 'Step or box',
   'Stuhl oder Sofa': 'Chair or sofa', '2 Bücherstapel': '2 stacks of books', 'Ohne Geräte': 'No equipment',
   'Bänder': 'Bands',
 };

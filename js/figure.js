@@ -18,7 +18,7 @@
 //   join: beide Hände an EINER Hantel, Arme gestreckt, aL.h gibt die Richtung (Swing, Holzhacker)
 //   kp/kpz: Pol für Ellbogen bzw. Knie (Gelenk zeigt in diese Richtung, Ziel wird exakt erreicht)
 //   lL/lR.fo: Fuß nach außen gedreht in Grad (nur Seitenansicht, z. B. Sumo)
-// Übungs-Felder: db true (Paar) | 'one' (eine Hantel, beide Hände) | 'R' (eine Hantel rechts), props [{u0,u1,v0,v1,w0,w1}] Kiste/Stuhl/Wand, band 'feet' | [u,v] Bandanker
+// Übungs-Felder: db true (Paar) | 'one' (eine Hantel, beide Hände) | 'R' (eine Hantel rechts), props [{u0,u1,v0,v1,w0,w1}] Kiste/Stuhl/Wand, band 'feet' | [u,v] Bandanker, towel true = Band als Handtuch zeichnen
 
 export const SEG = { torso: 52, neck: 9, head: 11, ua: 29, fa: 27, th: 44, sh: 43, foot: 17 };
 const D2R = Math.PI / 180;
@@ -270,7 +270,9 @@ export class Figure {
     this.host = host;
     this.ex = ex;
     this.yaw = opts.yaw ?? defaultYaw(ex);
-    this.top = false;
+    // top: Übung startet in der Draufsicht (Bauchlage, Arme bewegen sich flach über dem Boden)
+    this.top = !!ex.top && opts.yaw === undefined && canTop(ex);
+    if (this.top) this.yaw = 0;
     this.spinning = false;
     this.paused = false;
     this.t0 = performance.now();
@@ -311,7 +313,7 @@ export class Figure {
       if (hot.has('shd') || hot.has('shd.' + s)) mk('delt', 'circle', 'fig-delt hot', s).e.setAttribute('r', 7.5);
       mk('hand', 'circle', 'fig-hand', s).e.setAttribute('r', 4.8);
       if (ex.db && (ex.db === 'one' ? s === 'L' : ex.db === 'R' ? s === 'R' : true)) { mk('db', 'path', 'fig-db', s); mk('dbp', 'path', ex.db === 'one' ? 'fig-dbp big' : 'fig-dbp', s); }
-      if (ex.band && (ex.band !== 'hands' || s === 'L')) mk('band', 'path', 'fig-band', s);
+      if (ex.band && (ex.band !== 'hands' || s === 'L')) mk('band', 'path', ex.towel ? 'fig-band towel' : 'fig-band', s);
     }
     mk('up', 'path', 'fig-torso', null, 'up');
     mk('lo', 'path', 'fig-torso', null, 'lo');

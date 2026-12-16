@@ -270,7 +270,7 @@ export default {
   'Hantelgewichte angepasst bei {} Übungen': 'Pesos de mancuerna ajustados en {} ejercicios',
 
   // Utensilios (exercises.js)
-  'Stuhl': 'Silla', 'stabiler Tisch': 'mesa estable', 'Wand': 'Pared', 'Stufe oder Kiste': 'Escalón o caja',
+  'Stuhl': 'Silla', 'Handtuch': 'Toalla', 'stabiler Türrahmen': 'marco de puerta estable', 'stabiler Tisch': 'mesa estable', 'Wand': 'Pared', 'Stufe oder Kiste': 'Escalón o caja',
   'Stuhl oder Sofa': 'Silla o sofá', '2 Bücherstapel': '2 pilas de libros', 'Ohne Geräte': 'Sin material',
   'Bänder': 'Bandas',
 

@@ -104,7 +104,7 @@ export const EXERCISES2 = [
     id: 'reverseSnowAngel', name: 'Schneeengel in Bauchlage', equip: 'none', level: 1,
     muscles: ['oberer Rücken', 'Schultern'], phases: ['main'], stress: ['back'],
     tips: ['Bauchlage, Brust leicht anheben', 'Arme in einem großen Bogen über den Kopf', 'Daumen zeigen nach oben', 'Langsam und kontrolliert'],
-    view: 'side', cycle: 4200, box: { x0: -105, w: 240 }, yaw: 55,
+    view: 'side', cycle: 4200, box: { x0: -105, w: 240 }, yaw: 55, top: true,
     ease: 'linear', keys: angelKeys(),
   },
   {
