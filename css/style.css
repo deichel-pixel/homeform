@@ -233,6 +233,10 @@ section h3 .small { font-weight: 600; margin-left: 6px; }
 #sidenote.flash { color: var(--accent); font-weight: 800; font-size: 18px; animation: pulse .5s ease-in-out 4 alternate; }
 @keyframes pulse { to { opacity: .35; } }
 
+.excard { position: relative; }
+.favbtn { position: absolute; top: 6px; right: 8px; z-index: 2; font-size: 20px; line-height: 1; color: var(--muted); padding: 4px; }
+.favbtn.on, .favbig.on { color: #ff5a7a; }
+.favbig { font-size: 20px; }
 .chip.plus { padding: 8px 16px; font-weight: 700; }
 .tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
 .tiles > div { background: var(--surface-2); border-radius: 12px; padding: 10px 8px; text-align: center; }

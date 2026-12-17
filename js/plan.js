@@ -208,7 +208,9 @@ function pick(cands, used, p, rand, diff = 0, age = () => 0) {
   const scored = cands.map((e) => ({
     e,
     // Sprünge (laut) etwas seltener nehmen; lange nicht dran gewesen = deutlich bevorzugt
-    s: (used.has(e.id) ? 10 : 0) + Math.abs(e.level - target) * 1.5 + (e.loud ? 1.6 : 0) + rand() * 2 - age(e.id) * 1.5,
+    // Favoriten (♥) etwas bevorzugt: wirkt als wäre sie gut drei Workouts länger nicht dran gewesen
+    s: (used.has(e.id) ? 10 : 0) + Math.abs(e.level - target) * 1.5 + (e.loud ? 1.6 : 0) + rand() * 2 - age(e.id) * 1.5
+      - ((p.fav || []).includes(e.id) ? 5 : 0),
   }));
   scored.sort((a, b) => a.s - b.s);
   return scored[0].e;
@@ -491,7 +493,7 @@ export function buildWorkout(p, idx, A = {}, seen = {}) {
   const wantG = FOCUS_GROUPS[focus];
   const fit = (e) => e.muscles.some((m) => wantG.includes(MUSCLE_GROUP[m]));
   const pickPrep = (pool, n) => pool
-    .map((e) => ({ e, s: (fit(e) ? 2 : 0) + wrand() * 2.2 - (e.loud ? 0.8 : 0) + ageP(e.id) * 0.2 }))
+    .map((e) => ({ e, s: (fit(e) ? 2 : 0) + wrand() * 2.2 - (e.loud ? 0.8 : 0) + ageP(e.id) * 0.2 + ((p.fav || []).includes(e.id) ? 0.8 : 0) }))
     .sort((a, b) => b.s - a.s).slice(0, n).map((x) => x.e);
   const onFloor = (e) => e.keys[0].pose.hip[1] < 60;
   const warmPool = avail.filter((e) => e.phases.includes('warmup'));

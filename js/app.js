@@ -408,9 +408,10 @@ const OBS = {
         <div class="card">${list}</div>
         <div class="note plain">Leg das Handy so hin, dass du es sehen kannst. Musik (z. B. Spotify) kann weiterlaufen. Die App piept nur kurz und vibriert.</div>
         <button class="btn ghost" data-act="sound">🔊 Ton testen</button>
+        <button class="link muted" data-act="skiptest" style="align-self:center">Test überspringen, Level selbst wählen</button>
       </div>
       ${footer('Test starten')}`,
-    { back: obBack(), next: () => testGo(0, 'intro'), sound: () => Sound.done() });
+    { back: obBack(), next: () => testGo(0, 'intro'), sound: () => Sound.done(), skiptest: skipTest });
   },
 };
 
@@ -431,10 +432,12 @@ function testGo(idx, phase, preset) {
         <div>${figRot(T.ex)}</div>
         <p class="muted">${T.how}</p>
         <button class="link" data-act="skip">Kann ich nicht → 0 eintragen</button>
+        <button class="link muted" data-act="skiptest">${D.retest ? 'Ganzen Test überspringen' : 'Test überspringen, Level selbst wählen'}</button>
       </div>
       ${footer('Starten')}`,
     {
       back,
+      skiptest: skipTest,
       next: () => { Sound.init(); Wake.on(); testGo(idx, 'countdown'); },
       skip: () => testGo(idx, 'input', 0),
     });
@@ -527,6 +530,27 @@ function evaluate(tests) {
   return { scores, level };
 }
 
+// Test überspringen. Wiederholung: Erinnerung kommt in 7 Tagen wieder. Ersteinrichtung: Level selbst wählen.
+function skipTest() {
+  Wake.off();
+  if (D.retest) {
+    S.profile.testSnooze = isoOf(new Date(Date.now() + 7 * 864e5));
+    save();
+    D = null;
+    TABS.home();
+    toast('Test übersprungen. Die Erinnerung kommt in 7 Tagen wieder.');
+    return;
+  }
+  const hint = ['Wenige Liegestütze, wenig Sport bisher', 'Regelmäßig etwas Sport, ein paar Liegestütze am Stück', 'Trainierst schon länger, 25+ Liegestütze'];
+  openModal(`
+    <div class="stack-lg">
+      <div class="row spread"><h2>Level selbst wählen</h2><button class="back" data-act="close" aria-label="Schließen">✕</button></div>
+      <p class="muted small">Ohne Test schätzt du dich selbst ein. Den Test kannst du später im Profil jederzeit machen.</p>
+      <div class="stack">${LEVELS.map((l, i) => `<button class="option" data-act="lvl" data-v="${i}"><span><span class="t">${l}</span><br><span class="small muted">${hint[i]}</span></span></button>`).join('')}</div>
+    </div>`,
+  { close: closeModal, lvl: (v) => { closeModal(); D.tests = {}; finish(+v); } });
+}
+
 function showResult() {
   Wake.off();
   const { scores, level } = evaluate(D.tests);
@@ -568,7 +592,7 @@ function finish(level) {
     accrueJokers(S);
   }
   S.current = null; // Plan mit neuem Level/Profil neu erstellen
-  S.tests.push(entry);
+  if (Object.keys(entry.results).length) S.tests.push(entry);
   save();
   const wasRetest = D.retest;
   D = null;
@@ -921,6 +945,7 @@ function renderPlayer() {
         </div>
       </div>
       ${work ? '' : '<div class="row" style="justify-content:center;margin-top:8px"><button class="chip plus" data-act="more">+15 s Pause</button></div>'}
+      ${st.phase === 'warmup' ? '<div class="row" style="justify-content:center;margin-top:8px"><button class="chip plus" data-act="nowarm">Schon warm? Aufwärmen überspringen</button></div>' : ''}
       <div class="controls">
         <button data-act="prev" aria-label="Zurück">⏮</button>
         <button class="big" data-act="pause" aria-label="${PL.paused ? 'Weiter' : 'Pause'}">${PL.paused ? '▶' : '⏸'}</button>
@@ -941,6 +966,8 @@ function renderPlayer() {
     },
     prev: () => playerStep(Math.max(0, PL.i - (PL.steps[PL.i].secs - PL.left < 2 && PL.i > 0 ? 1 : 0))),
     skip: () => playerStep(PL.i + 1),
+    // Schon warm (z. B. nach einem Spaziergang): direkt zum „Gleich geht’s los“ vor dem Hauptteil
+    nowarm: () => playerStep(PL.steps.findIndex((s) => s.phase !== 'warmup')),
     // Mehr Erholung: Pause um 15 s verlängern (der Schritt wird dafür länger, damit Ring und Fortschritt stimmen)
     more: () => {
       PL.steps[PL.i] = { ...PL.steps[PL.i], secs: PL.steps[PL.i].secs + 15 };
@@ -1031,7 +1058,7 @@ const TABS = {
           ${otherTime}
         </div>
         ${materialCard(w)}
-        ${days >= 28 ? testReminder(days) : ''}
+        ${days >= 28 && !(p.testSnooze && p.testSnooze > today()) ? testReminder(days) : ''}
         <div class="card">
           <div class="stat"><span>Diese Woche</span><b>${done} von ${goal} Workouts${goal < eff ? ` <span class="small muted">(Joker: ${eff - goal})</span>` : ''}</b></div>
           <div class="progress" style="margin:4px 0 10px"><i style="width:${goal ? Math.min(100, (done / goal) * 100) : 100}%"></i></div>
@@ -1051,29 +1078,32 @@ const TABS = {
       </div>`, { retest: startRetest, progress: showProgress, start: startFlow, preview: showPreview, time: () => showTimeAsk(false), block: () => showBlock() }, { tab: 'home' });
   },
 
-  library(filter = LIB.f) {
+  library(filter = LIB.f, keep = false) {
     LIB.f = filter;
     const m = LIB.m;
     // Muskelfilter: alle Übungen, die die Gruppe trainieren; Hauptmuskel (erste Stelle) zuerst
     const rank = (e) => { const i = e.muscles.findIndex((x) => MUSCLE_GROUP[x] === m); return i < 0 ? -1 : i === 0 ? 0 : 1; };
-    let list = EXERCISES.filter((e) => filter === 'all' || e.phases.includes(filter) || e.equip === filter || e.needs === filter);
+    const favs = S.profile.fav || [];
+    let list = EXERCISES.filter((e) => filter === 'all' || (filter === 'fav' ? favs.includes(e.id) : e.phases.includes(filter) || e.equip === filter || e.needs === filter));
     if (m) list = list.filter((e) => rank(e) >= 0).sort((a, b) => rank(a) - rank(b));
     const f = (k, t) => `<button class="chip ${filter === k ? 'on' : ''}" data-act="filter" data-v="${k}">${t}</button>`;
     render(`
       <div class="stack-lg">
         <div class="stack"><h1>Übungen</h1><p class="muted small">${EXERCISES.length} Übungen, alle animiert. Tipp eine Übung an, um sie aus allen Winkeln zu sehen.</p></div>
-        <div class="chips">${f('all', 'Alle')}${f('warmup', 'Aufwärmen')}${f('main', 'Workout')}${f('cooldown', 'Dehnen')}${f('db', 'Kurzhanteln')}${f('bar', 'Stange')}${f('box', 'Kiste')}</div>
+        <div class="chips">${f('all', 'Alle')}${f('fav', '♥ Favoriten')}${f('warmup', 'Aufwärmen')}${f('main', 'Workout')}${f('cooldown', 'Dehnen')}${f('db', 'Kurzhanteln')}${f('bar', 'Stange')}${f('box', 'Kiste')}</div>
         <select class="sel wide" data-chg="muscle" aria-label="Nach Muskel filtern">
           <option value="">Alle Muskeln</option>${MUSCLE_GROUPS.map((g) => `<option value="${g}" ${m === g ? 'selected' : ''}>${g}</option>`).join('')}
         </select>
         ${m ? `<p class="small muted">${list.length} Übungen für ${m}${list.length ? ', Hauptmuskel zuerst' : ''}.</p>` : ''}
         <div class="grid">${list.map((e) => `
           <button class="excard" data-act="open" data-v="${e.id}">
+            <span class="favbtn ${favs.includes(e.id) ? 'on' : ''}" data-act="fav" data-v="${e.id}" role="button" aria-label="Favorit">${favs.includes(e.id) ? '♥' : '♡'}</span>
             ${fig(e.id, '')}
             <div class="t">${e.name}</div><div class="d">${e.muscles.join(', ')}</div>
           </button>`).join('')}</div>
+        ${filter === 'fav' && !list.length ? '<p class="muted">Noch keine Favoriten. Tipp bei einer Übung auf ♡, dann kommt sie in deinen Workouts etwas öfter dran.</p>' : ''}
       </div>`,
-    { filter: (v) => TABS.library(v), muscle: (_, v) => { LIB.m = v; TABS.library(); }, open: (v) => showExercise(v) }, { tab: 'library', keepScroll: filter !== 'all' || !!m });
+    { filter: (v) => TABS.library(v), muscle: (_, v) => { LIB.m = v; TABS.library(); }, open: (v) => showExercise(v), fav: (v) => { toggleFav(v); TABS.library(filter, true); } }, { tab: 'library', keepScroll: keep || filter !== 'all' || !!m });
   },
 
   profile(fresh = false) {
@@ -1371,15 +1401,25 @@ function showExercise(id) {
   const link = (x, t) => (x ? `<button class="btn ghost" data-act="go" data-v="${x}">${t}: ${byId(x).name}</button>` : '');
   openModal(`
     <div class="stack-lg">
-      <div class="row spread"><h2>${e.name}</h2><button class="back" data-act="close" aria-label="Schließen">✕</button></div>
+      <div class="row spread"><h2>${e.name}</h2><span class="row" style="gap:8px"><button class="back favbig ${isFav(e.id) ? 'on' : ''}" data-act="fav" aria-label="Favorit">${isFav(e.id) ? '♥' : '♡'}</button><button class="back" data-act="close" aria-label="Schließen">✕</button></span></div>
       <div>${figRot(e.id)}</div>
+      ${isFav(e.id) ? '<p class="small muted">♥ Favorit: kommt in deinen Workouts etwas öfter dran.</p>' : ''}
       <div class="chips"><span class="tag acc">${EQUIP_LABEL[e.equip]}</span>${e.needs === 'box' ? '<span class="tag acc">Kiste als Bank</span>' : ''}${e.gear ? `<span class="tag">${e.gear}</span>` : ''}${e.loud ? '<span class="tag">mit Sprüngen</span>' : ''}<span class="tag">${lvl}</span>${e.phases.map((p) => `<span class="tag">${PHASE_LABEL[p]}</span>`).join('')}</div>
       <p class="muted">${e.muscles.join(' · ')}${e.sides ? ' · beide Seiten' : ''}</p>
       ${e.griff ? `<div class="note"><b>Griff:</b> ${e.griff}</div>` : ''}
       <div class="card"><h3 style="margin-bottom:10px">So geht’s</h3><ul class="tips">${e.tips.map((t) => `<li>${t}</li>`).join('')}</ul></div>
       ${link(e.easier, 'Leichter')}${link(e.harder, 'Schwerer')}
     </div>`,
-  { close: closeModal, go: (v) => showExercise(v) });
+  { close: () => { closeModal(); if (document.querySelector('#tabbar .on')?.dataset.tab === 'library') TABS.library(LIB.f, true); }, go: (v) => showExercise(v), fav: () => { toggleFav(id); showExercise(id); } });
+}
+const isFav = (id) => (S.profile?.fav || []).includes(id);
+// Favorit an/aus. Eine Favoriten-Übung wird dabei wieder erlaubt, falls sie ausgeschlossen war.
+function toggleFav(id) {
+  const p = S.profile;
+  p.fav = isFav(id) ? p.fav.filter((x) => x !== id) : [...(p.fav || []), id];
+  if (isFav(id)) p.excluded = (p.excluded || []).filter((x) => x !== id);
+  save();
+  toast(isFav(id) ? `♥ ${byId(id).name} kommt jetzt öfter dran` : `${byId(id).name} ist kein Favorit mehr`);
 }
 
 // ---------- Start ----------
