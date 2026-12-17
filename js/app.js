@@ -45,6 +45,7 @@ const DEFAULTS = () => ({ profile: null, settings: { sound: true, vibrate: true,
 const S = Object.assign(DEFAULTS(), load());
 migrateProfile(S.profile);
 if (S.settings.askTime === undefined) S.settings.askTime = true;
+if (S.settings.askSore === undefined) S.settings.askSore = true;
 if (S.settings.volume === undefined) S.settings.volume = 100;
 const save = () => localStorage.setItem(KEY, JSON.stringify(S));
 
@@ -588,6 +589,7 @@ function finish(level) {
     const { goal, days, blocked, minutes, db, bar, bands, box, issues } = D;
     S.profile = { goal, days, blocked, minutes, db, bar, bands, box, issues, level, created: S.profile?.created || today(), lastTest: today(), excluded: S.profile?.excluded || [] };
     S.planIdx = 0;
+    S.pull = null;
     S.adapt = DEFAULTS().adapt;
     accrueJokers(S);
   }
@@ -607,19 +609,24 @@ function finish(level) {
 const minuteChips = (sel, act = 'pick') => `<div class="seg six">${Object.keys(MINUTES).map((k) => `<button class="chip ${sel == k ? 'on' : ''}" data-act="${act}" data-v="${k}"><b style="font-size:20px">${k}</b><br><span class="small">Min.</span></button>`).join('')}</div>`;
 
 // Aktuelles Workout. ov = andere Dauer nur für dieses Workout (gilt nur am gewählten Tag)
+// Welches Workout heute dran ist. S.pull: ein späterer Tag wurde wegen starkem Muskelkater vorgezogen
+//   { at: a, to: b } → heute kommt b statt a; danach geht es mit a weiter
+//   { skip: b }      → b ist schon erledigt und wird übersprungen, wenn er an der Reihe wäre
+const planIdxNow = () => (S.pull && S.pull.at === S.planIdx ? S.pull.to : S.planIdx);
 function currentWorkout() {
-  const c = S.current;
-  if (!c || c.idx !== S.planIdx || c.v !== 8 || (c.ov && c.ovDate !== today())) {
-    S.current = buildWorkout(S.profile, S.planIdx, S.adapt, S.seen);
+  const c = S.current, idx = planIdxNow();
+  if (!c || c.idx !== idx || c.v !== 8 || (c.ov && c.ovDate !== today())) {
+    S.current = buildWorkout(S.profile, idx, S.adapt, S.seen);
     save();
   }
   return S.current;
 }
 function setWorkoutMinutes(m) {
   const p = S.profile;
-  const old = S.current && S.current.idx === S.planIdx ? S.current : null;
-  if (m === p.minutes) S.current = buildWorkout(p, S.planIdx, S.adapt, S.seen);
-  else S.current = { ...buildWorkout({ ...p, minutes: m }, S.planIdx, S.adapt, S.seen), ov: m, ovDate: today() };
+  const idx = planIdxNow();
+  const old = S.current && S.current.idx === idx ? S.current : null;
+  if (m === p.minutes) S.current = buildWorkout(p, idx, S.adapt, S.seen);
+  else S.current = { ...buildWorkout({ ...p, minutes: m }, idx, S.adapt, S.seen), ov: m, ovDate: today() };
   if (old) keepSwaps(old, S.current);
   save();
 }
@@ -637,10 +644,107 @@ function keepSwaps(old, w) {
 const workoutMinutes = (w) => w.ov || S.profile.minutes;
 
 // Start: fragt nach der Dauer (abschaltbar). Andere Dauer → angepasste Vorschau, dann Start.
-function startFlow() {
+function startFlow(soreDone = false) {
   const w = currentWorkout();
+  if (!soreDone && S.settings.askSore) return showSoreAsk();
   if (w.ov || !S.settings.askTime) startWorkout();
   else showTimeAsk(true);
+}
+
+// ---------- Muskelkater vor dem Start ----------
+// Bereiche → Muskelgruppen (MUSCLE_GROUP). „Ganzkörper“ belastet Beine, Brust und Schultern.
+const SORE = {
+  legs: { t: 'Beine', g: ['Oberschenkel', 'Waden', 'Hüfte'] }, glutes: { t: 'Po', g: ['Po'] },
+  chest: { t: 'Brust', g: ['Brust'] }, back: { t: 'Rücken', g: ['Rücken'] },
+  arms: { t: 'Arme', g: ['Bizeps', 'Trizeps', 'Unterarme'] }, shoulders: { t: 'Schultern', g: ['Schultern'] }, core: { t: 'Bauch', g: ['Bauch'] },
+};
+// Belastet die Übung einen der Bereiche stark? (Haupt- oder zweiter Muskel)
+function soreHits(id, groups) {
+  return byId(id).muscles.slice(0, 2).some((m) => (m === 'Ganzkörper' ? ['Oberschenkel', 'Brust', 'Schultern'] : [MUSCLE_GROUP[m]]).some((g) => groups.includes(g)));
+}
+const soreShare = (w, groups) => w.main.filter((id) => soreHits(id, groups)).length / Math.max(1, w.main.length);
+
+function showSoreAsk() {
+  const sel = new Set();
+  let level = null;
+  const draw = () => openModal(`
+    <div class="stack-lg">
+      <div class="row spread"><h2>Muskelkater?</h2><button class="back" data-act="close" aria-label="Schließen">✕</button></div>
+      <p class="muted small">Tipp an, wo du Muskelkater hast. Bei leichtem Muskelkater trainierst du normal, bei starkem passt HomeForm das Workout an.</p>
+      <div class="chips">${Object.entries(SORE).map(([k, a]) => `<button class="chip ${sel.has(k) ? 'on' : ''}" data-act="area" data-v="${k}">${a.t}</button>`).join('')}</div>
+      ${sel.size ? `<div class="stack"><p class="small"><b>Wie stark?</b></p><div class="seg">
+        <button class="chip ${level === 'light' ? 'on' : ''}" data-act="lvl" data-v="light">Leicht<br><span class="small muted">zieht etwas</span></button>
+        <button class="chip ${level === 'strong' ? 'on' : ''}" data-act="lvl" data-v="strong">Stark<br><span class="small muted">tut bei Bewegung weh</span></button></div></div>` : ''}
+      <button class="btn" data-act="go" ${sel.size && !level ? 'disabled' : ''}>${sel.size ? 'Weiter' : 'Kein Muskelkater, los geht’s'}</button>
+      <p class="small muted">Diese Frage kannst du im Profil ausschalten.</p>
+    </div>`,
+  {
+    close: closeModal,
+    area: (k) => { if (sel.has(k)) sel.delete(k); else sel.add(k); if (!sel.size) level = null; draw(); },
+    lvl: (v) => { level = v; draw(); },
+    go: () => {
+      closeModal();
+      if (!sel.size) return startFlow(true);
+      const groups = [...sel].flatMap((k) => SORE[k].g);
+      const names = [...sel].map((k) => SORE[k].t).join(', ');
+      if (level === 'light') { toast('Locker anfangen, das Aufwärmen hilft gegen Muskelkater.'); return startFlow(true); }
+      const w = currentWorkout();
+      if (soreShare(w, groups) >= 0.5) return showSoreFocus(groups, names);
+      const n = soreSwap(w, groups, false);
+      toast(n ? `Muskelkater (${names}): ${n} ${n === 1 ? 'Übung' : 'Übungen'} getauscht.` : 'Keine Übung belastet diese Stelle stark.');
+      startFlow(true);
+    },
+  });
+  draw();
+}
+
+// Betroffene Übungen nur für heute tauschen. easier: leichtere Variante derselben Übung bevorzugen.
+function soreSwap(w, groups, easier) {
+  let n = 0;
+  for (const id of [...w.main]) {
+    if (!soreHits(id, groups)) continue;
+    const e = byId(id);
+    let nid = null;
+    if (easier) {
+      if (e.easier && !w.main.includes(e.easier)) nid = e.easier;
+      else nid = rankedAlternatives(S.profile, w, id).find((a) => a.level < e.level)?.id || null;
+    } else {
+      // Platz der schwereren Übung: erst andere schwere, sonst eine normale Übung (dann mit normaler Zeit)
+      nid = rankedAlternatives(S.profile, w, id).find((a) => !soreHits(a.id, groups))?.id
+        || rankedAlternatives(S.profile, { ...w, hard: null }, id).find((a) => !soreHits(a.id, groups))?.id || null;
+    }
+    if (nid) { replaceEx(w, id, nid); n++; }
+  }
+  save();
+  return n;
+}
+
+// Starker Muskelkater genau dort, wo heute der Schwerpunkt liegt (z. B. Beine am Beintag)
+function showSoreFocus(groups, names) {
+  const w = currentWorkout();
+  const a = S.planIdx;
+  // Vorziehen: der nächste Tag der Woche, der die Stelle schont (nur wenn gerade nichts vorgezogen ist)
+  let next = null;
+  const len = splitFor(effDays(S.profile)).length;
+  for (let k = 1; !S.pull && k < len; k++) {
+    const c = buildWorkout(S.profile, a + k, S.adapt, S.seen);
+    if (soreShare(c, groups) < 0.5) { next = c; break; }
+  }
+  const canPull = !!next;
+  openModal(`
+    <div class="stack-lg">
+      <div class="row spread"><h2>Heute ist ${w.name} dran</h2><button class="back" data-act="close" aria-label="Schließen">✕</button></div>
+      <p class="muted small">Bei starkem Muskelkater (${names}) solltest du diese Muskeln heute nicht voll belasten. Was möchtest du tun?</p>
+      ${canPull ? `<button class="option" data-act="pull"><span><span class="t">Erst ${next.name} machen</span><br><span class="small muted">${w.name} kommt danach dran, der Plan bleibt vollständig.</span></span></button>` : ''}
+      <button class="option" data-act="easy"><span><span class="t">Heute leichter</span><br><span class="small muted">Leichtere Varianten für die betroffenen Übungen.</span></span></button>
+      <button class="option" data-act="normal"><span><span class="t">Trotzdem normal trainieren</span><br><span class="small muted">Wenn es beim Aufwärmen besser wird.</span></span></button>
+    </div>`,
+  {
+    close: closeModal,
+    pull: () => { closeModal(); S.pull = { at: a, to: next.idx }; S.current = null; save(); const nw = currentWorkout(); soreSwap(nw, groups, false); toast(`Heute ${nw.name}, ${w.name} kommt beim nächsten Mal.`); startFlow(true); },
+    easy: () => { closeModal(); const n = soreSwap(w, groups, true); toast(n ? `${n} ${n === 1 ? 'Übung' : 'Übungen'} leichter gemacht.` : 'Keine leichtere Variante gefunden, trainier locker.'); startFlow(true); },
+    normal: () => { closeModal(); startFlow(true); },
+  });
 }
 function showTimeAsk(starting = false) {
   const std = S.profile.minutes;
@@ -753,7 +857,7 @@ function showPreview(keep = false) {
     <div class="footer"><div><button class="btn" data-act="next">Workout starten</button>${otherTime}</div></div>`,
   {
     back: () => TABS.home(),
-    next: startFlow,
+    next: () => startFlow(),
     time: () => showTimeAsk(false),
     info: (id) => showExercise(id),
     swap: (id) => { if (swapNext(id)) showPreview(true); },
@@ -1013,7 +1117,12 @@ function workoutDone() {
     fb: (v) => { fb = v; draw(); },
     next: () => {
       S.history.push({ date: today(), ts: Date.now(), idx: w.idx, name: w.name, secs, feedback: fb });
-      S.planIdx = w.idx + 1;
+      if (S.pull && S.pull.at !== undefined && w.idx === S.pull.to) { S.planIdx = S.pull.at; S.pull = { skip: S.pull.to }; }
+      else {
+        S.planIdx = w.idx + 1;
+        if (S.pull && S.pull.skip === S.planIdx) S.planIdx++;
+        if (S.pull && S.pull.skip !== undefined && S.planIdx > S.pull.skip) S.pull = null;
+      }
       // Merken, wann jede Übung zuletzt dran war (damit über die Zeit alle Übungen vorkommen)
       w.main.forEach((id) => { S.seen[id] = w.idx; });
       [...w.warmup, ...w.cooldown].forEach((x) => { S.seen['~' + x.id] = w.idx; });
@@ -1075,7 +1184,7 @@ const TABS = {
           <p class="small muted">${splitName(eff)}. Die Workouts laufen der Reihe nach. Verpasst du einen Tag, rutscht das Workout einfach nach.</p>
           <div class="splitlist">${seq.map((s, i) => `<span class="tag ${i === pos ? 'acc' : ''}">${i + 1}. ${s}</span>`).join('')}</div>
         </div>
-      </div>`, { retest: startRetest, progress: showProgress, start: startFlow, preview: showPreview, time: () => showTimeAsk(false), block: () => showBlock() }, { tab: 'home' });
+      </div>`, { retest: startRetest, progress: showProgress, start: () => startFlow(), preview: showPreview, time: () => showTimeAsk(false), block: () => showBlock() }, { tab: 'home' });
   },
 
   library(filter = LIB.f, keep = false) {
@@ -1146,7 +1255,7 @@ const TABS = {
         <div class="card stack"><h3>Testergebnisse</h3><div>${hist}</div>
           <button class="btn ghost" data-act="retest">Test wiederholen</button></div>
         <div class="card stack"><h3>Sprache</h3><div class="seg">${Object.entries(LANGS).map(([k, n]) => `<button class="chip ${LANG === k ? 'on' : ''}" data-act="lang" data-v="${k}">${n}</button>`).join('')}</div></div>
-        <div class="card">${sw('sound', 'Pieptöne')}${sw('vibrate', 'Vibration')}${sw('askTime', 'Vor dem Start nach der Dauer fragen')}
+        <div class="card">${sw('sound', 'Pieptöne')}${sw('vibrate', 'Vibration')}${sw('askTime', 'Vor dem Start nach der Dauer fragen')}${sw('askSore', 'Vor dem Start nach Muskelkater fragen')}
           ${S.settings.sound ? `<div class="stack" style="margin-top:8px"><div class="row spread small"><span>Lautstärke</span><b id="volv">${S.settings.volume} %</b></div>
             <input type="range" class="range" min="10" max="100" step="10" value="${S.settings.volume}" data-chg="vol" aria-label="Lautstärke"></div>` : ''}
           <button class="btn ghost" data-act="sound" style="margin-top:8px">🔊 Ton testen</button></div>
@@ -1238,7 +1347,7 @@ function showWeekEdit() {
         const before = splitFor(effDays(p)).join();
         Object.assign(p, E);
         const seq = splitFor(effDays(p));
-        if (seq.join() !== before) S.planIdx = continueIdx(S.planIdx, S.history[S.history.length - 1]?.name, seq);
+        if (seq.join() !== before) { S.planIdx = continueIdx(S.planIdx, S.history[S.history.length - 1]?.name, seq); S.pull = null; }
         S.current = null;
         save();
         TABS.profile();
