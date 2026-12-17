@@ -102,9 +102,9 @@ function slotsFor(focus, goal, n, idx = 0) {
       s.forEach((c) => { cnt[c] = (cnt[c] || 0) + 1; });
       s = s.map((c, i) => { if (i % 3 === 2 && c !== 'cardio' && cnt[c] > 1) { cnt[c]--; return 'cardio'; } return c; });
     }
-    // Muskelaufbau: Cardio-Plätze werden Kraft, nur jedes vierte Workout bleibt einer, damit auch Cardio-Übungen mal drankommen
+    // Muskelaufbau: Cardio-Plätze werden Kraft, nur jedes dritte Workout bleibt einer, damit auch Cardio-Übungen mal drankommen
     if (goal === 'muscle') {
-      let kept = idx % 4 !== 3;
+      let kept = idx % 3 !== 2;
       s = s.map((c) => { if (c !== 'cardio') return c; if (!kept) { kept = true; return c; } return main; });
     }
   }

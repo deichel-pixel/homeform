@@ -1,4 +1,4 @@
-// HomeForm – mehr Cardio (8): 5 leise ohne Sprung, 3 mit Sprüngen. Gleiches Format wie exercises.js.
+// HomeForm – mehr Cardio (12): 9 leise ohne Sprung (4 davon kniefreundlich), 3 mit Sprüngen. Gleiches Format wie exercises.js.
 
 const ST = (o = {}) => ({ hip: [0, 93], torso: 0, aL: { h: [2, 91] }, aR: { h: [6, 91] }, lL: { f: [-3, 7] }, lR: { f: [3, 7] }, ...o });
 const FS = (o = {}) => ({ hip: [0, 93], torso: 0, aL: { h: [-27, 92] }, aR: { h: [27, 92] }, lL: { f: [-11, 7] }, lR: { f: [11, 7] }, ...o });
@@ -107,9 +107,55 @@ export const EXERCISES6 = [
       { t: 0.78, pose: FS({ hip: [0, 64], aL: { h: [-10, 76], z: 30 }, aR: { h: [10, 76], z: 30 }, lL: { f: [-14, 7], kp: [-16, 50], kpz: 50 }, lR: { f: [14, 7], kp: [16, 50], kpz: 50 } }) },
     ],
   },
+  // =================== Kniefreundlich: ohne Sprung, ohne tiefe Beugung ===================
+  {
+    id: 'overheadPunch', name: 'Boxen über Kopf', equip: 'none', level: 1,
+    muscles: ['Ausdauer', 'Schultern', 'Trizeps'], phases: ['main'], stress: [],
+    tips: ['Hüftbreit stehen, Knie locker', 'Abwechselnd schnell nach oben boxen, Arm fast gestreckt', 'Fersen heben sich im Rhythmus leicht mit', 'Bauch fest, kein Hohlkreuz'],
+    view: 'front', cycle: 900, box: { y0: -4, h: 226 },
+    keys: [
+      { t: 0, pose: FS({ hip: [0, 95], aL: { h: [-22, 150], z: 14, kp: [-30, 122], kpz: 10 }, aR: { h: [14, 206], z: 6, str: true }, lL: { f: [-11, 9], ft: -30 }, lR: { f: [11, 9], ft: -30 } }) },
+      { t: 0.5, pose: FS({ hip: [0, 95], aL: { h: [-14, 206], z: 6, str: true }, aR: { h: [22, 150], z: 14, kp: [30, 122], kpz: 10 }, lL: { f: [-11, 9], ft: -30 }, lR: { f: [11, 9], ft: -30 } }) },
+    ],
+  },
+  {
+    id: 'armSprint', name: 'Arm-Sprint im Stand', equip: 'none', level: 1,
+    muscles: ['Ausdauer', 'Schultern', 'Rumpf'], phases: ['main'], stress: [],
+    tips: ['Leicht in die Knie, Oberkörper etwas nach vorn', 'Arme im rechten Winkel so schnell schwingen wie beim Sprint', 'Fersen wippen im Takt, Füße bleiben am Boden', 'Volles Tempo, ruhig weiteratmen'],
+    view: 'side', cycle: 520, yaw: 40,
+    keys: [
+      { t: 0, pose: ST({ hip: [-6, 90], torso: 12, head: -8, aL: { h: [-20, 108], kp: [-16, 128] }, aR: { h: [40, 140], kp: [8, 118] }, lL: { f: [-3, 8], ft: -20 }, lR: { f: [3, 7] } }) },
+      { t: 0.5, pose: ST({ hip: [-6, 90], torso: 12, head: -8, aR: { h: [-20, 108], kp: [-16, 128] }, aL: { h: [40, 140], kp: [8, 118] }, lR: { f: [3, 8], ft: -20 }, lL: { f: [-3, 7] } }) },
+    ],
+  },
+  {
+    id: 'standingClimber', name: 'Mountain Climber im Stand', equip: 'none', level: 1,
+    muscles: ['Ausdauer', 'Bauch', 'Hüftbeuger'], phases: ['main'], stress: [],
+    tips: ['Aufrecht stehen, Arme gestreckt nach oben', 'Ein Knie kräftig hochziehen und dabei beide Arme nach unten zum Knie ziehen', 'Arme wieder hoch, dann das andere Knie', 'Zügig im Wechsel, ohne Sprung'],
+    view: 'side', cycle: 1500, yaw: 40,
+    keys: quarter(
+      ST({ aL: { h: [6, 198], str: true }, aR: { h: [10, 198], str: true }, lL: { f: [-2, 7] }, lR: { f: [2, 7] } }),
+      ST({ torso: 10, aL: { h: [30, 112], z: -10, kp: [10, 128], kpz: -30 }, aR: { h: [32, 112], z: 10, kp: [10, 128], kpz: 30 }, lL: { f: [20, 54], ft: -25 }, lR: { f: [2, 7] } }),
+      ST({ aL: { h: [6, 198], str: true }, aR: { h: [10, 198], str: true }, lL: { f: [-2, 7] }, lR: { f: [2, 7] } }),
+      ST({ torso: 10, aL: { h: [30, 112], z: -10, kp: [10, 128], kpz: -30 }, aR: { h: [32, 112], z: 10, kp: [10, 128], kpz: 30 }, lL: { f: [-2, 7] }, lR: { f: [20, 54], ft: -25 } }),
+    ),
+  },
+  {
+    id: 'stepTouchPull', name: 'Seitschritt mit Armzug', equip: 'none', level: 1,
+    muscles: ['Ausdauer', 'oberer Rücken', 'Beine'], phases: ['main'], stress: [],
+    tips: ['Schritt zur Seite, den anderen Fuß kurz nachsetzen', 'Arme dabei von oben kräftig zur Brust ziehen, wie an einer Stange', 'Dann zur anderen Seite', 'Locker federnd, ohne Sprung'],
+    view: 'front', cycle: 1800, box: { y0: -4, h: 226 },
+    keys: quarter(
+      FS({ hip: [-14, 91], aL: { h: [-30, 196], z: 6, str: true }, aR: { h: [2, 196], z: 6, str: true }, lL: { f: [-36, 7], kp: [-36, 50], kpz: 40 }, lR: { f: [-2, 9], ft: -40, kp: [-2, 50], kpz: 40 } }),
+      FS({ hip: [-16, 89], aL: { h: [-40, 140], z: 6, kp: [-56, 128], kpz: 0 }, aR: { h: [8, 140], z: 6, kp: [24, 128], kpz: 0 }, lL: { f: [-36, 7], kp: [-36, 50], kpz: 40 }, lR: { f: [0, 7], kp: [0, 50], kpz: 40 } }),
+      FS({ hip: [14, 91], aL: { h: [-2, 196], z: 6, str: true }, aR: { h: [30, 196], z: 6, str: true }, lL: { f: [2, 9], ft: -40, kp: [2, 50], kpz: 40 }, lR: { f: [36, 7], kp: [36, 50], kpz: 40 } }),
+      FS({ hip: [16, 89], aL: { h: [-8, 140], z: 6, kp: [-24, 128], kpz: 0 }, aR: { h: [40, 140], z: 6, kp: [56, 128], kpz: 0 }, lL: { f: [0, 7], kp: [0, 50], kpz: 40 }, lR: { f: [36, 7], kp: [36, 50], kpz: 40 } }),
+    ),
+  },
 ];
 
 export const CATS6 = Object.fromEntries(EXERCISES6.map((e) => [e.id, ['cardio']]));
 CATS6.sideKneeElbow = ['cardio', 'core'];
+CATS6.standingClimber = ['cardio', 'core'];
 // mit Sprüngen (laut)
 for (const e of EXERCISES6) if (['sprintPlace', 'skipping', 'starJump'].includes(e.id)) e.loud = true;

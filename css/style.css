@@ -233,6 +233,21 @@ section h3 .small { font-weight: 600; margin-left: 6px; }
 #sidenote.flash { color: var(--accent); font-weight: 800; font-size: 18px; animation: pulse .5s ease-in-out 4 alternate; }
 @keyframes pulse { to { opacity: .35; } }
 
+.chip.plus { padding: 8px 16px; font-weight: 700; }
+.tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.tiles > div { background: var(--surface-2); border-radius: 12px; padding: 10px 8px; text-align: center; }
+.tiles b { display: block; font-size: 24px; font-weight: 800; }
+.tiles span { font-size: 12px; color: var(--muted); }
+svg.chart { width: 100%; height: auto; display: block; overflow: visible; }
+.chart .ch-axis { stroke: var(--line); stroke-width: 1; }
+.chart .ch-bar { fill: #3a3f4b; }
+.chart .ch-bar.ok { fill: var(--accent); }
+.chart .ch-goal { stroke: var(--text); stroke-width: 2; stroke-dasharray: 3 3; opacity: .55; }
+.chart .ch-line { fill: none; stroke: var(--accent); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.chart .ch-dot { fill: var(--accent); stroke: var(--surface); stroke-width: 2; }
+.chart .ch-val { fill: var(--text); font-size: 12px; font-weight: 700; text-anchor: middle; }
+.chart .ch-lab { fill: var(--muted); font-size: 10px; text-anchor: middle; }
+.chart .ch-hit { fill: transparent; cursor: pointer; }
 .blockhead { margin: 10px 0 2px; font-size: 13px; font-weight: 700; color: var(--accent); letter-spacing: .02em; }
 
 /* ---------- Querformat ---------- */

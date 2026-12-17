@@ -1,4 +1,4 @@
-// HomeForm – Übungen (23 hier, 57 in exercises2.js, 12 in exercises3.js, 23 in exercises4.js, 37 in exercises5.js, 8 in exercises6.js = 160)
+// HomeForm – Übungen (23 hier, 57 in exercises2.js, 12 in exercises3.js, 23 in exercises4.js, 37 in exercises5.js, 12 in exercises6.js = 164)
 import { EXERCISES2, CATS2 } from './exercises2.js';
 import { EXERCISES3, CATS3 } from './exercises3.js';
 import { EXERCISES4, CATS4 } from './exercises4.js';

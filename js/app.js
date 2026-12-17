@@ -2,6 +2,7 @@
 // i18n zuerst laden: übersetzt Übungsdaten und startet die Übersetzung der Anzeige
 import { LANGS, LANG, setLang, LOCALE, num } from './i18n.js';
 import { Figure, enableRotate, canTop } from './figure.js';
+import { weekBars, testLine } from './charts.js';
 import { EXERCISES, byId, EQUIP_LABEL, PHASE_LABEL, MUSCLE_GROUP } from './exercises.js';
 import {
   LEVELS, TAKT, MINUTES, FOCUS_LABEL, effDays, splitFor, splitName,
@@ -590,9 +591,22 @@ function currentWorkout() {
 }
 function setWorkoutMinutes(m) {
   const p = S.profile;
+  const old = S.current && S.current.idx === S.planIdx ? S.current : null;
   if (m === p.minutes) S.current = buildWorkout(p, S.planIdx, S.adapt, S.seen);
   else S.current = { ...buildWorkout({ ...p, minutes: m }, S.planIdx, S.adapt, S.seen), ov: m, ovDate: today() };
+  if (old) keepSwaps(old, S.current);
   save();
+}
+// Getauschte oder rausgestrichene Übungen in das neu geplante Workout (andere Dauer) übernehmen
+function keepSwaps(old, w) {
+  for (const [orig, nid] of Object.entries(old.repl || {})) {
+    const i = w.main.indexOf(orig);
+    if (i < 0 || w.main.includes(nid)) continue;
+    w.main = w.main.map((x, k) => (k === i ? nid : x));
+    (w.repl ||= {})[orig] = nid;
+    if (old.swaps && old.swaps[nid]) (w.swaps ||= {})[nid] = old.swaps[nid];
+  }
+  Object.assign(w, allocate(S.profile, w.main, S.adapt));
 }
 const workoutMinutes = (w) => w.ov || S.profile.minutes;
 
@@ -725,6 +739,10 @@ function showPreview(keep = false) {
 function replaceEx(w, id, nid) {
   const i = w.main.indexOf(id);
   if (i >= 0) w.main = w.main.map((x, k) => (k === i ? nid : x));
+  // Merken, was ersetzt wurde (Original → jetzt), damit es eine andere Dauer übersteht
+  w.repl ||= {};
+  const orig = Object.keys(w.repl).find((k) => w.repl[k] === id) || id;
+  if (orig === nid) delete w.repl[orig]; else w.repl[orig] = nid;
   Object.assign(w, allocate(S.profile, w.main, S.adapt, PL ? w.adjSet : null));
 }
 
@@ -900,6 +918,7 @@ function renderPlayer() {
           <div class="num"><div><span id="tnum">${Math.ceil(PL.left)}</span><small>${work ? 'Sekunden' : 'Pause'}</small></div></div>
         </div>
       </div>
+      ${work ? '' : '<div class="row" style="justify-content:center;margin-top:8px"><button class="chip plus" data-act="more">+15 s Pause</button></div>'}
       <div class="controls">
         <button data-act="prev" aria-label="Zurück">⏮</button>
         <button class="big" data-act="pause" aria-label="${PL.paused ? 'Weiter' : 'Pause'}">${PL.paused ? '▶' : '⏸'}</button>
@@ -920,6 +939,13 @@ function renderPlayer() {
     },
     prev: () => playerStep(Math.max(0, PL.i - (PL.steps[PL.i].secs - PL.left < 2 && PL.i > 0 ? 1 : 0))),
     skip: () => playerStep(PL.i + 1),
+    // Mehr Erholung: Pause um 15 s verlängern (der Schritt wird dafür länger, damit Ring und Fortschritt stimmen)
+    more: () => {
+      PL.steps[PL.i] = { ...PL.steps[PL.i], secs: PL.steps[PL.i].secs + 15 };
+      PL.left += 15;
+      renderPlayer();
+      startTick();
+    },
     swap: () => {
       if (!swapNext(id)) return;
       PL.steps = timeline(PL.w);
@@ -1082,6 +1108,7 @@ const TABS = {
         </div>
         <div class="card stack"><h3>Anpassung durch dein Feedback</h3>
           ${ad.length ? `<ul class="tips">${ad.map((x) => `<li>${x}</li>`).join('')}</ul><button class="btn ghost" data-act="unadapt">Anpassung zurücksetzen</button>` : '<p class="small muted">Noch keine. Bewerte nach dem Workout mit „zu leicht“ oder „zu schwer“, dann passt HomeForm Takt, Gewichte und Übungen an.</p>'}</div>
+        ${progressCard()}
         <div class="card stack"><h3>Letzte Workouts</h3><div>${wo}</div>
           ${S.history.length ? '<button class="btn ghost" data-act="history">Ganzen Verlauf ansehen</button>' : ''}</div>
         <div class="card stack"><h3>Testergebnisse</h3><div>${hist}</div>
@@ -1112,6 +1139,7 @@ const TABS = {
       lang: setLang,
       vol: (_, v) => { S.settings.volume = +v; save(); const e = document.getElementById('volv'); if (e) e.textContent = v + ' %'; Sound.go(); },
       history: showHistory,
+      tip: (v) => toast(v),
       allow: (x) => { p.excluded = p.excluded.filter((y) => y !== x); save(); TABS.profile(); },
       export: exportData,
       import: importData,
@@ -1221,6 +1249,32 @@ function showBlock(from = today(), to = from) {
   const f = $('#bf'), b = $('#bt');
   f.addEventListener('change', () => showBlock(f.value, b.value < f.value ? f.value : b.value));
   b.addEventListener('change', () => showBlock(f.value, b.value));
+}
+
+// ---------- Fortschritt (Profil) ----------
+function progressCard() {
+  if (!S.history.length && !S.tests.length) return '';
+  const dm = (x) => x.toLocaleDateString(LOCALE, { day: 'numeric', month: 'numeric' });
+  const wl = weeks(S).slice(0, 8).reverse();
+  const bars = wl.map((w) => {
+    const end = new Date(w.ws); end.setDate(end.getDate() + 6);
+    return { label: dm(w.ws), done: w.done, goal: w.goal, tip: `${dm(w.ws)}–${dm(end)}: ${w.done} von ${w.goal} Workouts` };
+  });
+  const tw = wl[wl.length - 1] || { done: 0, goal: 0 };
+  const tiles = `<div class="tiles">
+    <div><b>${streak(S)}</b><span>Wochen am Stück</span></div>
+    <div><b>${S.history.length}</b><span>Workouts gesamt</span></div>
+    <div><b>${tw.done}/${tw.goal}</b><span>Diese Woche</span></div></div>`;
+  const tests = Object.keys(TESTS).map((k) => {
+    const pts = S.tests.filter((t) => t.results && typeof t.results[k] === 'number')
+      .map((t) => ({ v: t.results[k], label: dm(dateOf(t.date)), tip: `${fmtDate(t.date)}: ${t.results[k]} ${TESTS[k].unit}` }));
+    if (!pts.length) return '';
+    return `<div class="stack" style="gap:2px"><p class="small"><b>${TESTS[k].title}</b> <span class="muted">(${TESTS[k].unit})</span></p>${testLine(pts)}</div>`;
+  }).join('');
+  return `<div class="card stack" data-tips><h3>Fortschritt</h3>${tiles}
+    ${S.history.length ? `<div class="stack" style="gap:2px"><p class="small"><b>Workouts pro Woche</b> <span class="muted">· Strich = Wochenziel, orange = geschafft</span></p>${weekBars(bars)}</div>` : ''}
+    ${tests}
+    <p class="small muted">Tipp auf einen Balken oder Punkt für die genauen Werte.</p></div>`;
 }
 
 // ---------- Verlauf ----------
