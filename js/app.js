@@ -582,7 +582,7 @@ const minuteChips = (sel, act = 'pick') => `<div class="seg six">${Object.keys(M
 // Aktuelles Workout. ov = andere Dauer nur für dieses Workout (gilt nur am gewählten Tag)
 function currentWorkout() {
   const c = S.current;
-  if (!c || c.idx !== S.planIdx || c.v !== 7 || (c.ov && c.ovDate !== today())) {
+  if (!c || c.idx !== S.planIdx || c.v !== 8 || (c.ov && c.ovDate !== today())) {
     S.current = buildWorkout(S.profile, S.planIdx, S.adapt, S.seen);
     save();
   }
@@ -723,7 +723,8 @@ function showPreview(keep = false) {
 
 // Übung tauschen und Hanteln neu zuteilen. Läuft das Workout schon, bleibt die verstellbare Hantel auf ihrem Gewicht.
 function replaceEx(w, id, nid) {
-  w.main = w.main.map((x) => (x === id ? nid : x));
+  const i = w.main.indexOf(id);
+  if (i >= 0) w.main = w.main.map((x, k) => (k === i ? nid : x));
   Object.assign(w, allocate(S.profile, w.main, S.adapt, PL ? w.adjSet : null));
 }
 
@@ -763,7 +764,8 @@ function swapNext(id) {
   let nid = null;
   for (let k = 1; k <= cycle.length; k++) {
     const c = cycle[(st.pos + k) % cycle.length];
-    if (c === id || (c !== st.orig && w.main.includes(c))) continue;
+    // Nie eine Übung, die schon im Workout steht (auch nicht die ursprüngliche), sonst stünde sie doppelt drin
+    if (c === id || w.main.includes(c)) continue;
     nid = c; st.pos = (st.pos + k) % cycle.length; break;
   }
   if (!nid) { toast('Mit deinen Geräten gibt es gerade keine Alternative.'); return null; }
@@ -814,7 +816,7 @@ function startTick() {
   const C = 2 * Math.PI * 100;
   timer = setInterval(() => {
     const now = Date.now();
-    const dt = (now - last) / 1000;
+    const dt = Math.max(0, (now - last) / 1000); // Uhr zurückgestellt (z. B. Zeitumstellung): keine negative Zeit
     last = now;
     if (PL.paused) return;
     const st = PL.steps[PL.i];
@@ -834,7 +836,14 @@ function startTick() {
       const n = $('#sidenote');
       if (n) { n.textContent = '↔ Seite wechseln!'; n.classList.add('flash'); }
     }
-    if (PL.left <= 0) playerStep(PL.i + 1);
+    if (PL.left <= 0) {
+      // War die App im Hintergrund (z. B. Musik-App), kann mehr Zeit vergangen sein als der Schritt hatte:
+      // ganze verpasste Schritte überspringen und den Rest vom nächsten abziehen.
+      let over = -PL.left, i = PL.i + 1;
+      while (PL.steps[i] && over >= PL.steps[i].secs) { over -= PL.steps[i].secs; i++; }
+      playerStep(i);
+      if (PL && PL.steps[i] && over > 0.2) { PL.left -= over; renderPlayer(); startTick(); }
+    }
   }, 100);
 }
 
@@ -1045,11 +1054,12 @@ const TABS = {
     const [w, r] = TAKT[p.level];
     const hist = S.tests.map((t, i) => {
       const prev = S.tests[i - 1];
-      const res = Object.entries(t.results).map(([k, v]) => {
-        const d = prev && prev.results[k] !== undefined ? v - prev.results[k] : 0;
+      // || {}: alte oder beschädigte Sicherungen ohne Ergebnisse dürfen das Profil nicht lahmlegen
+      const res = Object.entries(t.results || {}).filter(([k]) => TESTS[k]).map(([k, v]) => {
+        const d = prev && prev.results && prev.results[k] !== undefined ? v - prev.results[k] : 0;
         return `${TESTS[k].title.split(' ')[0]} ${v}${d ? ` <span class="${d > 0 ? 'up' : 'down'}">${d > 0 ? '+' : ''}${d}</span>` : ''}`;
       }).join(' · ');
-      return `<div class="stat"><span>${fmtDate(t.date)}</span><span class="small" style="text-align:right">${res} · <span class="lvl lvl${t.level}">${LEVELS[t.level]}</span></span></div>`;
+      return `<div class="stat"><span>${fmtDate(t.date)}</span><span class="small" style="text-align:right">${res} · <span class="lvl lvl${t.level}">${LEVELS[t.level] ?? ''}</span></span></div>`;
     }).reverse().join('');
     const ad = adaptText(S.adapt);
     const wo = S.history.slice(-8).reverse().map((h) => `

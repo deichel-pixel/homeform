@@ -268,6 +268,7 @@ export default {
   '{}. Hälfte · Block {} von {} · Satz {}/{} · Übung {}/{}': 'Half {} · Block {} of {} · Set {}/{} · Exercise {}/{}',
   'Block {} von {} · Satz {}/{} · Übung {}/{}': 'Block {} of {} · Set {}/{} · Exercise {}/{}',
   'Übung {} von {}': 'Exercise {} of {}', 'Durchgang {}/{}': 'Pass {}/{}',
+  'Pyramide · Stufe {} von {} · {} s · Übung {}/{}': 'Pyramid · Step {} of {} · {} s · Exercise {}/{}', 'Pyramide {} · Stufe {} von {} · {} s · Übung {}/{}': 'Pyramid {} · Step {} of {} · {} s · Exercise {}/{}',
   'Pyramide · Stufe {} von {} · {} s': 'Pyramid · Step {} of {} · {} s', 'Pyramide {} · Stufe {} von {} · {} s': 'Pyramid {} · Step {} of {} · {} s',
   'Block {} · Satz {} von {}': 'Block {} · Set {} of {}',
 

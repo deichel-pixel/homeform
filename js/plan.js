@@ -55,6 +55,12 @@ const TEMPLATES = {
   legs: ['legs', 'legs', 'core', 'legs', 'cardio', 'legs', 'core', 'legs', 'cardio', 'core'],
   cardio: Array(10).fill('cardio'),
 };
+// Welche Übungs-Kategorien an welchem Tag vorkommen dürfen (Planer, Tauschen und Rausstreichen)
+export const DAY_CATS = {
+  full: ['legs', 'push', 'pull', 'core', 'cardio', 'fore'], upper: ['push', 'pull', 'core', 'cardio', 'fore'],
+  lower: ['legs', 'core', 'cardio'], push: ['push', 'core', 'cardio'], pull: ['pull', 'core', 'cardio', 'fore'],
+  legs: ['legs', 'core', 'cardio'], cardio: ['cardio'],
+};
 // Muskelgruppen, auf die Aufwärmen und Dehnen an diesem Tag zielen
 const ALLG = ['Brust', 'Rücken', 'Schultern', 'Bizeps', 'Trizeps', 'Unterarme', 'Bauch', 'Po', 'Oberschenkel', 'Waden', 'Hüfte', 'Ausdauer'];
 const FOCUS_GROUPS = {
@@ -341,22 +347,30 @@ export function hardId(w) {
 }
 const hardSlot = (w, id) => !!(w.hard && w.main && w.main.indexOf(id) === w.hard.idx);
 
+// Kategorie eines Platzes im Workout (wofür die Übung dort steht, z. B. 'core' am Push-Tag)
+export function slotCat(w, i) {
+  const day = DAY_CATS[w.focus] || DAY_CATS.full;
+  const c = w.slotCats && w.slotCats[i];
+  if (c && day.includes(c)) return c;
+  return byId(w.main[i]).cats.find((x) => day.includes(x)) || day[0];
+}
+
+// Ersatz für eine Übung: gleiche Kategorie wie ihr Platz, nie etwas, das nicht zum Tag passt
 export function alternatives(p, w, id) {
-  const ex = byId(id);
   const inUse = new Set(w.main);
-  // Cardio-Tag: nur Cardio-Übungen als Ersatz, nie Kraftübungen
-  const cardioDay = w.focus === 'cardio';
+  const day = DAY_CATS[w.focus] || DAY_CATS.full;
+  const i = w.main.indexOf(id);
+  const cat = i >= 0 ? slotCat(w, i) : byId(id).cats.find((x) => day.includes(x)) || day[0];
+  const ok = (e) => e.id !== id && !inUse.has(e.id);
   // Platz der schwereren Übung: zuerst andere schwere Übungen (bleiben kurz), nur ohne solche normale
   if (hardSlot(w, id)) {
-    const hard = available(p, (w.diff || 0) + 1).filter((e) => e.level === w.hard.lvl && e.id !== id && !inUse.has(e.id)
-      && (cardioDay ? e.cats.includes('cardio') : e.cats.some((c) => ex.cats.includes(c))));
+    const hard = available(p, (w.diff || 0) + 1).filter((e) => e.level === w.hard.lvl && ok(e) && e.cats.includes(cat));
     if (hard.length) return hard;
   }
   const avail = available(p, w.diff || 0);
-  if (cardioDay) return avail.filter((e) => e.id !== id && !inUse.has(e.id) && e.cats.includes('cardio'));
-  let alts = avail.filter((e) => e.id !== id && !inUse.has(e.id) && e.cats.some((c) => ex.cats.includes(c)));
-  if (alts.length < 2) alts = alts.concat(avail.filter((e) => e.cats.length && e.id !== id && !inUse.has(e.id) && !alts.includes(e)));
-  return alts;
+  const same = avail.filter((e) => ok(e) && e.cats.includes(cat));
+  if (same.length >= 2) return same;
+  return same.concat(avail.filter((e) => ok(e) && !same.includes(e) && e.cats.some((c) => day.includes(c))));
 }
 
 // A = Anpassung aus dem Feedback: { vol: -2..+3 (je 10 % dichter), diff: -1..+1 (Übungsstufe), w: { übung: kg } }
@@ -366,7 +380,8 @@ export function rankedAlternatives(p, w, id) {
   const target = hardSlot(w, id) ? w.hard.lvl : p.level + 1 + (w.diff || 0);
   // Cardio-Übung (z. B. am Fullbody-Tag): Cardio-Ersatz zuerst. Übungen aus dem Workout davor ans Ende.
   const avoid = new Set(w.prev || []);
-  const score = (e) => (e.cats[0] === ex.cats[0] ? 0 : 2) + Math.abs(e.level - target) * 0.8
+  const i = w.main.indexOf(id), cat = i >= 0 ? slotCat(w, i) : ex.cats[0];
+  const score = (e) => (e.cats.includes(cat) ? 0 : 5) + (e.cats[0] === ex.cats[0] ? 0 : 1) + Math.abs(e.level - target) * 0.8
     + (ex.cats.includes('cardio') && !e.cats.includes('cardio') ? 4 : 0) + (avoid.has(e.id) ? 6 : 0)
     - e.muscles.filter((m) => ex.muscles.includes(m)).length * 0.6 + (e.equip === ex.equip ? 0 : 0.3) + (e.loud ? 0.5 : 0);
   return alternatives(p, w, id).sort((a, b) => score(a) - score(b));
@@ -422,6 +437,11 @@ export function buildWorkout(p, idx, A = {}, seen = {}) {
   const main = [];
   const fresh = (list) => list.filter((x) => !used.has(x.id));
   const inCat = (c) => mainPool.filter((x) => x.cats.includes(c));
+  // Nur Übungen, die zum Tag passen (z. B. am Push-Tag keine Zug- oder Beinübung, am Cardio-Tag nur Cardio)
+  const dayCats = DAY_CATS[focus];
+  const dayPool = mainPool.filter((x) => x.cats.some((c) => dayCats.includes(c)));
+  const fb = (cat, k) => (dayCats.includes(fallback[cat][k]) ? fallback[cat][k] : cat);
+  const slotCats = [];
   const fallback = { push: ['core', 'pull'], pull: ['core', 'push'], legs: ['core', 'cardio'], core: ['cardio', 'legs'], cardio: ['core', 'legs'], fore: ['pull', 'core'] };
   const slots = slotsFor(focus, p.goal, size, idx);
   // Eine Unterarm-Übung an Pull- und Oberkörper-Tagen (wenn Hanteln oder Stange da sind)
@@ -449,17 +469,19 @@ export function buildWorkout(p, idx, A = {}, seen = {}) {
       ? pick(notPrev(fresh(inCat('cardio'))), used, p, rand, diff, ageM) || pick(fresh(inCat('cardio')), used, p, rand, diff, ageM)
         || pick(notPrev(inCat('cardio')), used, p, rand, diff, ageM) || pick(inCat('cardio'), used, p, rand, diff, ageM)
       : pick(notStale(fresh(inCat(cat)), cat), used, p, rand, diff, ageM)
-        || pick(notStale(fresh(inCat(fallback[cat][0])), fallback[cat][0]), used, p, rand, diff, ageM)
-        || pick(fresh(inCat(fallback[cat][1])), used, p, rand, diff, ageM)
-        || pick(fresh(mainPool), used, p, rand, diff, ageM)
+        || pick(notStale(fresh(inCat(fb(cat, 0))), fb(cat, 0)), used, p, rand, diff, ageM)
+        || pick(fresh(inCat(fb(cat, 1))), used, p, rand, diff, ageM)
+        || pick(fresh(dayPool), used, p, rand, diff, ageM)
         || pick(inCat(cat), used, p, rand, diff, ageM)
-        || pick(mainPool, used, p, rand, diff, ageM));
+        || pick(dayPool, used, p, rand, diff, ageM));
     hadCat.add(cat);
     if (!e) continue;
     used.add(e.id);
     if (e.easier) used.add(e.easier);
     if (e.harder) used.add(e.harder);
     main.push(e.id);
+    const want = isHard ? catAt(si) : focus === 'cardio' ? 'cardio' : cat;
+    slotCats.push(e.cats.includes(want) ? want : e.cats.find((c) => dayCats.includes(c)) || want);
   }
 
   // Aufwärmen: 30 s je Übung, ohne Pause
@@ -514,7 +536,7 @@ export function buildWorkout(p, idx, A = {}, seen = {}) {
   // Mit der kürzeren Übung neu planen, damit die Gesamtdauer wieder passt
   const { blocks, blockRest, half } = makeBlocks(format, base, mainMin * 60, p.level, work, rest, roundRest, main.length, maxN, hard);
   const db = allocate(p, main, A);
-  return { v: 7, idx, name, focus, prev, diff, vol, format, work, rest, roundRest, blockRest, half, blocks, main, warmup, cooldown, hard, ...db };
+  return { v: 8, idx, name, focus, prev, slotCats, diff, vol, format, work, rest, roundRest, blockRest, half, blocks, main, warmup, cooldown, hard, ...db };
 }
 
 // =====================================================================
@@ -646,7 +668,8 @@ export function stepLabel(w, st) {
   if (w.format === 'split') return `${b.part}. Hälfte · Block ${blockNo(w, st.block)} von ${w.blocks.length / 2} · Satz ${st.set + 1}/${S} · Übung ${st.j + 1}/${k}`;
   if (w.format === 'many') return `Block ${st.block + 1} von ${w.blocks.length} · Satz ${st.set + 1}/${S} · Übung ${st.j + 1}/${k}`;
   if (w.format === 'mirror') return `${st.block === 0 ? 'Hinweg' : 'Rückweg'}${S > 1 ? ` · Durchgang ${st.set + 1}/${S}` : ''} · Übung ${st.j + 1} von ${k}`;
-  if (w.format === 'pyramid') return `Pyramide${w.blocks.length > 1 ? ' ' + (st.block + 1) : ''} · Stufe ${st.set + 1} von ${S} · ${st.secs} s`;
+  // Übungsnummer dazu, sonst sehen alle Übungen einer Stufe gleich aus und es wirkt, als hinge die App
+  if (w.format === 'pyramid') return `Pyramide${w.blocks.length > 1 ? ' ' + (st.block + 1) : ''} · Stufe ${st.set + 1} von ${S} · ${st.secs} s · Übung ${st.j + 1}/${k}`;
   return `Block ${st.block + 1} · Satz ${st.set + 1} von ${S}`;
 }
 

@@ -259,6 +259,7 @@ export default {
   '{}. Hälfte · Block {} von {} · Satz {}/{} · Übung {}/{}': 'Mitad {} · Bloque {} de {} · Serie {}/{} · Ejercicio {}/{}',
   'Block {} von {} · Satz {}/{} · Übung {}/{}': 'Bloque {} de {} · Serie {}/{} · Ejercicio {}/{}',
   'Übung {} von {}': 'Ejercicio {} de {}', 'Durchgang {}/{}': 'Pasada {}/{}',
+  'Pyramide · Stufe {} von {} · {} s · Übung {}/{}': 'Pirámide · Escalón {} de {} · {} s · Ejercicio {}/{}', 'Pyramide {} · Stufe {} von {} · {} s · Übung {}/{}': 'Pirámide {} · Escalón {} de {} · {} s · Ejercicio {}/{}',
   'Pyramide · Stufe {} von {} · {} s': 'Pirámide · Escalón {} de {} · {} s', 'Pyramide {} · Stufe {} von {} · {} s': 'Pirámide {} · Escalón {} de {} · {} s',
   'Block {} · Satz {} von {}': 'Bloque {} · Serie {} de {}',
 

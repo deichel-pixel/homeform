@@ -135,6 +135,8 @@ svg.fig .fig-db.far, svg.fig .fig-dbp.far { stroke: #59606d; }
 .anglebar button.on { border-color: var(--accent); color: var(--accent); background: var(--accent-soft); }
 .figbox[data-rot] { cursor: grab; position: relative; }
 .figbox[data-rot]::after { content: "⟲ wischen zum Drehen"; position: absolute; right: 10px; bottom: 8px; font-size: 11px; color: var(--muted); opacity: .7; pointer-events: none; }
+html[lang="en"] .figbox[data-rot]::after { content: "⟲ swipe to rotate"; }
+html[lang="es"] .figbox[data-rot]::after { content: "⟲ desliza para girar"; }
 
 /* Timer */
 .timer { position: relative; width: 220px; height: 220px; margin: 0 auto; }
