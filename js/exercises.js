@@ -1,8 +1,9 @@
-// HomeForm – Übungen (23 hier, 57 in exercises2.js, 12 in exercises3.js, 23 in exercises4.js, 37 in exercises5.js = 152)
+// HomeForm – Übungen (23 hier, 57 in exercises2.js, 12 in exercises3.js, 23 in exercises4.js, 37 in exercises5.js, 8 in exercises6.js = 160)
 import { EXERCISES2, CATS2 } from './exercises2.js';
 import { EXERCISES3, CATS3 } from './exercises3.js';
 import { EXERCISES4, CATS4 } from './exercises4.js';
 import { EXERCISES5, CATS5 } from './exercises5.js';
+import { EXERCISES6, CATS6 } from './exercises6.js';
 // equip: none | db (Kurzhanteln) | bar (Klimmzugstange) | band
 // phases: warmup | main | cooldown
 // stress: Gelenke, die stark belastet werden (für Beschwerden-Filter): knee | back | shoulder | wrist
@@ -295,6 +296,7 @@ export const EXERCISES = [
   ...EXERCISES3,
   ...EXERCISES4,
   ...EXERCISES5,
+  ...EXERCISES6,
 ];
 
 // Kategorien für den Planer: legs | push | pull | core | cardio
@@ -309,6 +311,7 @@ const CATS = {
   ...CATS3,
   ...CATS4,
   ...CATS5,
+  ...CATS6,
 };
 // Mit Sprüngen (laut für Nachbarn): der Planer nimmt sie seltener
 const LOUD = ['jumpingJack', 'highKnees', 'burpee', 'skaters', 'buttKicks', 'plankJacks', 'jumpSquat'];

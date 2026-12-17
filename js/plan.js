@@ -344,13 +344,16 @@ const hardSlot = (w, id) => !!(w.hard && w.main && w.main.indexOf(id) === w.hard
 export function alternatives(p, w, id) {
   const ex = byId(id);
   const inUse = new Set(w.main);
+  // Cardio-Tag: nur Cardio-Übungen als Ersatz, nie Kraftübungen
+  const cardioDay = w.focus === 'cardio';
   // Platz der schwereren Übung: zuerst andere schwere Übungen (bleiben kurz), nur ohne solche normale
   if (hardSlot(w, id)) {
     const hard = available(p, (w.diff || 0) + 1).filter((e) => e.level === w.hard.lvl && e.id !== id && !inUse.has(e.id)
-      && e.cats.some((c) => ex.cats.includes(c)));
+      && (cardioDay ? e.cats.includes('cardio') : e.cats.some((c) => ex.cats.includes(c))));
     if (hard.length) return hard;
   }
   const avail = available(p, w.diff || 0);
+  if (cardioDay) return avail.filter((e) => e.id !== id && !inUse.has(e.id) && e.cats.includes('cardio'));
   let alts = avail.filter((e) => e.id !== id && !inUse.has(e.id) && e.cats.some((c) => ex.cats.includes(c)));
   if (alts.length < 2) alts = alts.concat(avail.filter((e) => e.cats.length && e.id !== id && !inUse.has(e.id) && !alts.includes(e)));
   return alts;
@@ -361,7 +364,10 @@ export function alternatives(p, w, id) {
 export function rankedAlternatives(p, w, id) {
   const ex = byId(id);
   const target = hardSlot(w, id) ? w.hard.lvl : p.level + 1 + (w.diff || 0);
+  // Cardio-Übung (z. B. am Fullbody-Tag): Cardio-Ersatz zuerst. Übungen aus dem Workout davor ans Ende.
+  const avoid = new Set(w.prev || []);
   const score = (e) => (e.cats[0] === ex.cats[0] ? 0 : 2) + Math.abs(e.level - target) * 0.8
+    + (ex.cats.includes('cardio') && !e.cats.includes('cardio') ? 4 : 0) + (avoid.has(e.id) ? 6 : 0)
     - e.muscles.filter((m) => ex.muscles.includes(m)).length * 0.6 + (e.equip === ex.equip ? 0 : 0.3) + (e.loud ? 0.5 : 0);
   return alternatives(p, w, id).sort((a, b) => score(a) - score(b));
 }
@@ -404,7 +410,10 @@ export function buildWorkout(p, idx, A = {}, seen = {}) {
   const hl = hardLevel(p, diff);
   const hrand = rng(idx * 6007 + 3);
   const wantHard = hl && format !== 'pyramid' && A.lastFb !== 'hard' && hrand() < 0.6;
-  const hardPool = wantHard ? available(p, diff + 1).filter((e) => e.level === hl && e.cats.length) : [];
+  // Übungen aus dem Workout davor (z. B. Beintag) kommen am Cardio-Tag nicht gleich wieder, wenn es genug andere gibt
+  const prev = Object.keys(seen).filter((k) => k[0] !== '~' && seen[k] === idx - 1);
+  const notPrev = (list) => list.filter((e) => !prev.includes(e.id));
+  const hardPool = wantHard ? available(p, diff + 1).filter((e) => e.level === hl && e.cats.length && !(focus === 'cardio' && prev.includes(e.id))) : [];
   let hardIdx = null;
 
   // Keine Wiederholungen: erst unbenutzte Übungen der Kategorie, dann ähnliche, dann notfalls doppelt.
@@ -437,7 +446,8 @@ export function buildWorkout(p, idx, A = {}, seen = {}) {
     const isHard = si === hardAt;
     if (isHard) hardIdx = main.length;
     const e = isHard ? hardEx : (focus === 'cardio'
-      ? pick(fresh(inCat('cardio')), used, p, rand, diff, ageM) || pick(inCat('cardio'), used, p, rand, diff, ageM)
+      ? pick(notPrev(fresh(inCat('cardio'))), used, p, rand, diff, ageM) || pick(fresh(inCat('cardio')), used, p, rand, diff, ageM)
+        || pick(notPrev(inCat('cardio')), used, p, rand, diff, ageM) || pick(inCat('cardio'), used, p, rand, diff, ageM)
       : pick(notStale(fresh(inCat(cat)), cat), used, p, rand, diff, ageM)
         || pick(notStale(fresh(inCat(fallback[cat][0])), fallback[cat][0]), used, p, rand, diff, ageM)
         || pick(fresh(inCat(fallback[cat][1])), used, p, rand, diff, ageM)
@@ -504,7 +514,7 @@ export function buildWorkout(p, idx, A = {}, seen = {}) {
   // Mit der kürzeren Übung neu planen, damit die Gesamtdauer wieder passt
   const { blocks, blockRest, half } = makeBlocks(format, base, mainMin * 60, p.level, work, rest, roundRest, main.length, maxN, hard);
   const db = allocate(p, main, A);
-  return { v: 6, idx, name, focus, diff, vol, format, work, rest, roundRest, blockRest, half, blocks, main, warmup, cooldown, hard, ...db };
+  return { v: 7, idx, name, focus, prev, diff, vol, format, work, rest, roundRest, blockRest, half, blocks, main, warmup, cooldown, hard, ...db };
 }
 
 // =====================================================================
