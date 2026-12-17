@@ -174,6 +174,8 @@ export default {
   'Ziel': 'Goal', 'Level': 'Level', 'Takt': 'Pace', '{} pro Woche (statt {})': '{} per week (instead of {})',
   'Nie an': 'Never on', 'Geräte': 'Equipment', 'Beschwerden': 'Aches & injuries', 'keine': 'none',
   'Woche & Dauer ändern': 'Change week & duration', 'Material ändern': 'Change equipment',
+  'Zuletzt: {}. Schaffst du mehr?': 'Last time: {}. Can you beat it?', 'Fortschritt ansehen': 'View progress',
+  'Test gespeichert, hier ist dein Fortschritt': 'Test saved, here is your progress',
   'Fortschritt': 'Progress', 'Wochen am Stück': 'Weeks in a row', 'Workouts pro Woche': 'Workouts per week',
   '· Strich = Wochenziel, orange = geschafft': '· line = weekly goal, orange = reached',
   'Tipp auf einen Balken oder Punkt für die genauen Werte.': 'Tap a bar or dot for exact values.',

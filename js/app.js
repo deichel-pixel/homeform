@@ -570,8 +570,10 @@ function finish(level) {
   S.current = null; // Plan mit neuem Level/Profil neu erstellen
   S.tests.push(entry);
   save();
+  const wasRetest = D.retest;
   D = null;
-  TABS.home();
+  // Wiederholungstest: gleich zeigen, wie sich die Werte entwickelt haben
+  if (wasRetest) showProgress(true); else TABS.home();
 }
 
 // =====================================================================
@@ -1029,7 +1031,7 @@ const TABS = {
           ${otherTime}
         </div>
         ${materialCard(w)}
-        ${days >= 28 ? `<div class="note">Dein letzter Test ist ${days} Tage her. Zeit für einen neuen Test! <button class="link" data-act="retest" style="color:var(--accent)">Jetzt testen →</button></div>` : ''}
+        ${days >= 28 ? testReminder(days) : ''}
         <div class="card">
           <div class="stat"><span>Diese Woche</span><b>${done} von ${goal} Workouts${goal < eff ? ` <span class="small muted">(Joker: ${eff - goal})</span>` : ''}</b></div>
           <div class="progress" style="margin:4px 0 10px"><i style="width:${goal ? Math.min(100, (done / goal) * 100) : 100}%"></i></div>
@@ -1046,7 +1048,7 @@ const TABS = {
           <p class="small muted">${splitName(eff)}. Die Workouts laufen der Reihe nach. Verpasst du einen Tag, rutscht das Workout einfach nach.</p>
           <div class="splitlist">${seq.map((s, i) => `<span class="tag ${i === pos ? 'acc' : ''}">${i + 1}. ${s}</span>`).join('')}</div>
         </div>
-      </div>`, { retest: startRetest, start: startFlow, preview: showPreview, time: () => showTimeAsk(false), block: () => showBlock() }, { tab: 'home' });
+      </div>`, { retest: startRetest, progress: showProgress, start: startFlow, preview: showPreview, time: () => showTimeAsk(false), block: () => showBlock() }, { tab: 'home' });
   },
 
   library(filter = LIB.f) {
@@ -1074,7 +1076,7 @@ const TABS = {
     { filter: (v) => TABS.library(v), muscle: (_, v) => { LIB.m = v; TABS.library(); }, open: (v) => showExercise(v) }, { tab: 'library', keepScroll: filter !== 'all' || !!m });
   },
 
-  profile() {
+  profile(fresh = false) {
     const p = S.profile;
     const eff = effDays(p);
     const [w, r] = TAKT[p.level];
@@ -1108,7 +1110,7 @@ const TABS = {
         </div>
         <div class="card stack"><h3>Anpassung durch dein Feedback</h3>
           ${ad.length ? `<ul class="tips">${ad.map((x) => `<li>${x}</li>`).join('')}</ul><button class="btn ghost" data-act="unadapt">Anpassung zurücksetzen</button>` : '<p class="small muted">Noch keine. Bewerte nach dem Workout mit „zu leicht“ oder „zu schwer“, dann passt HomeForm Takt, Gewichte und Übungen an.</p>'}</div>
-        ${progressCard()}
+        ${progressCard(fresh)}
         <div class="card stack"><h3>Letzte Workouts</h3><div>${wo}</div>
           ${S.history.length ? '<button class="btn ghost" data-act="history">Ganzen Verlauf ansehen</button>' : ''}</div>
         <div class="card stack"><h3>Testergebnisse</h3><div>${hist}</div>
@@ -1252,7 +1254,24 @@ function showBlock(from = today(), to = from) {
 }
 
 // ---------- Fortschritt (Profil) ----------
-function progressCard() {
+// Hinweis auf der Startseite: letzter Test ist 4 Wochen her, mit den letzten Werten als Ansporn
+function testReminder(days) {
+  const last = S.tests[S.tests.length - 1];
+  const vals = Object.entries(last?.results || {}).filter(([k]) => TESTS[k])
+    .map(([k, v]) => `${TESTS[k].title.split(' ')[0]} ${v}${TESTS[k].unit === 'Sek.' ? ' s' : ''}`).join(' · ');
+  return `<div class="note stack" style="gap:6px"><span>Dein letzter Test ist ${days} Tage her. Zeit für einen neuen Test!</span>
+    ${vals ? `<span class="small">Zuletzt: ${vals}. Schaffst du mehr?</span>` : ''}
+    <span class="row" style="gap:14px;flex-wrap:wrap"><button class="link" data-act="retest" style="color:var(--accent)">Jetzt testen →</button>${S.tests.length ? '<button class="link" data-act="progress" style="color:var(--accent)">Fortschritt ansehen</button>' : ''}</span></div>`;
+}
+// Profil öffnen und zur Fortschritts-Karte springen; nach einem neuen Test die neuen Punkte hervorheben
+function showProgress(fresh = false) {
+  TABS.profile(fresh);
+  const c = document.getElementById('progress');
+  if (!c) return;
+  c.scrollIntoView({ block: 'start', behavior: fresh ? 'auto' : 'smooth' });
+  if (fresh) toast('Test gespeichert, hier ist dein Fortschritt');
+}
+function progressCard(fresh = false) {
   if (!S.history.length && !S.tests.length) return '';
   const dm = (x) => x.toLocaleDateString(LOCALE, { day: 'numeric', month: 'numeric' });
   const wl = weeks(S).slice(0, 8).reverse();
@@ -1269,9 +1288,11 @@ function progressCard() {
     const pts = S.tests.filter((t) => t.results && typeof t.results[k] === 'number')
       .map((t) => ({ v: t.results[k], label: dm(dateOf(t.date)), tip: `${fmtDate(t.date)}: ${t.results[k]} ${TESTS[k].unit}` }));
     if (!pts.length) return '';
-    return `<div class="stack" style="gap:2px"><p class="small"><b>${TESTS[k].title}</b> <span class="muted">(${TESTS[k].unit})</span></p>${testLine(pts)}</div>`;
+    const n = pts.length, d = n > 1 ? pts[n - 1].v - pts[n - 2].v : 0;
+    const delta = fresh && d ? ` <span class="${d > 0 ? 'up' : 'down'}">${d > 0 ? '+' : ''}${d}</span>` : '';
+    return `<div class="stack" style="gap:2px"><p class="small"><b>${TESTS[k].title}</b> <span class="muted">(${TESTS[k].unit})</span>${delta}</p>${testLine(pts, fresh)}</div>`;
   }).join('');
-  return `<div class="card stack" data-tips><h3>Fortschritt</h3>${tiles}
+  return `<div class="card stack" id="progress"><h3>Fortschritt</h3>${tiles}
     ${S.history.length ? `<div class="stack" style="gap:2px"><p class="small"><b>Workouts pro Woche</b> <span class="muted">· Strich = Wochenziel, orange = geschafft</span></p>${weekBars(bars)}</div>` : ''}
     ${tests}
     <p class="small muted">Tipp auf einen Balken oder Punkt für die genauen Werte.</p></div>`;

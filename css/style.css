@@ -247,6 +247,8 @@ svg.chart { width: 100%; height: auto; display: block; overflow: visible; }
 .chart .ch-dot { fill: var(--accent); stroke: var(--surface); stroke-width: 2; }
 .chart .ch-val { fill: var(--text); font-size: 12px; font-weight: 700; text-anchor: middle; }
 .chart .ch-lab { fill: var(--muted); font-size: 10px; text-anchor: middle; }
+.chart .ch-dot.new { animation: newdot 1s ease-in-out 3; transform-box: fill-box; transform-origin: center; }
+@keyframes newdot { 50% { transform: scale(1.8); } }
 .chart .ch-hit { fill: transparent; cursor: pointer; }
 .blockhead { margin: 10px 0 2px; font-size: 13px; font-weight: 700; color: var(--accent); letter-spacing: .02em; }
 

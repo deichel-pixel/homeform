@@ -27,7 +27,7 @@ export function weekBars(weeks) {
 }
 
 // points: [{ v, label, tip }] älteste zuerst
-export function testLine(points) {
+export function testLine(points, fresh = false) {
   const W = 320, H = 92, padX = 18, top = 18, bottom = 20;
   const vals = points.map((p) => p.v);
   let lo = Math.min(...vals), hi = Math.max(...vals);
@@ -37,7 +37,7 @@ export function testLine(points) {
   const out = [`<line x1="0" x2="${W}" y1="${H - bottom + 6}" y2="${H - bottom + 6}" class="ch-axis"/>`];
   if (points.length > 1) out.push(`<polyline class="ch-line" points="${points.map((p, i) => `${x(i).toFixed(1)},${y(p.v).toFixed(1)}`).join(' ')}"/>`);
   points.forEach((p, i) => {
-    out.push(`<circle class="ch-dot" cx="${x(i)}" cy="${y(p.v)}" r="4.5"/>`);
+    out.push(`<circle class="ch-dot${fresh && i === points.length - 1 ? ' new' : ''}" cx="${x(i)}" cy="${y(p.v)}" r="4.5"/>`);
     // Nur erster und letzter Wert beschriftet, sonst wird es unruhig
     if (i === 0 || i === points.length - 1) {
       const anchor = points.length === 1 ? 'middle' : i === 0 ? 'start' : 'end';

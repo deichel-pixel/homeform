@@ -165,6 +165,8 @@ export default {
   'Ziel': 'Objetivo', 'Level': 'Nivel', 'Takt': 'Ritmo', '{} pro Woche (statt {})': '{} por semana (en lugar de {})',
   'Nie an': 'Nunca los', 'Geräte': 'Material', 'Beschwerden': 'Molestias', 'keine': 'ninguna',
   'Woche & Dauer ändern': 'Cambiar semana y duración', 'Material ändern': 'Cambiar material',
+  'Zuletzt: {}. Schaffst du mehr?': 'La última vez: {}. ¿Puedes superarlo?', 'Fortschritt ansehen': 'Ver progreso',
+  'Test gespeichert, hier ist dein Fortschritt': 'Test guardado, aquí está tu progreso',
   'Fortschritt': 'Progreso', 'Wochen am Stück': 'Semanas seguidas', 'Workouts pro Woche': 'Entrenamientos por semana',
   '· Strich = Wochenziel, orange = geschafft': '· línea = objetivo semanal, naranja = conseguido',
   'Tipp auf einen Balken oder Punkt für die genauen Werte.': 'Toca una barra o un punto para ver los valores exactos.',
