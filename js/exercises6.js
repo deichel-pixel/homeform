@@ -2,6 +2,8 @@
 
 const ST = (o = {}) => ({ hip: [0, 93], torso: 0, aL: { h: [2, 91] }, aR: { h: [6, 91] }, lL: { f: [-3, 7] }, lR: { f: [3, 7] }, ...o });
 const FS = (o = {}) => ({ hip: [0, 93], torso: 0, aL: { h: [-27, 92] }, aR: { h: [27, 92] }, lL: { f: [-11, 7] }, lR: { f: [11, 7] }, ...o });
+import { skippingKeys } from './motion.js';
+
 const quarter = (a, b, c, d) => [{ t: 0, pose: a }, { t: 0.25, pose: b }, { t: 0.5, pose: c }, { t: 0.75, pose: d }];
 
 // Deckung: Fäuste vor dem Kinn, Ellbogen unten
@@ -41,10 +43,11 @@ export const EXERCISES6 = [
     muscles: ['Ausdauer', 'Schultern', 'Hüftbeuger'], phases: ['main'], stress: [],
     tips: ['Kräftig auf der Stelle marschieren, Knie auf Hüfthöhe', 'Bei jedem Schritt einen Arm gestreckt über den Kopf stoßen', 'Arm und Knie gegengleich: rechter Arm, linkes Knie', 'Hohes Tempo, aufrecht bleiben'],
     view: 'side', cycle: 1300, yaw: 40,
+    // Der obere Arm drückt aus der Schulter gerade nach oben und kommt gebeugt zur Schulter zurück (kein Schwung nach vorn)
     keys: quarter(
-      ST({ aL: { h: [16, 150], z: -18, kp: [4, 112], kpz: -26 }, aR: { h: [4, 200], z: 16, str: true }, lL: { f: [18, 48], ft: -20 }, lR: { f: [2, 7] } }),
+      ST({ aL: { h: [16, 150], z: -18, kp: [4, 112], kpz: -26 }, aR: { h: [6, 202], z: 14, kp: [10, 178], kpz: 16 }, lL: { f: [20, 50], ft: -40 }, lR: { f: [2, 7] } }),
       ST({ hip: [0, 92], aL: { h: [16, 150], z: -18, kp: [4, 112], kpz: -26 }, aR: { h: [16, 150], z: 18, kp: [4, 112], kpz: 26 }, lL: { f: [-2, 7] }, lR: { f: [2, 7] } }),
-      ST({ aL: { h: [4, 200], z: -16, str: true }, aR: { h: [16, 150], z: 18, kp: [4, 112], kpz: 26 }, lL: { f: [-2, 7] }, lR: { f: [18, 48], ft: -20 } }),
+      ST({ aL: { h: [6, 202], z: -14, kp: [10, 178], kpz: -16 }, aR: { h: [16, 150], z: 18, kp: [4, 112], kpz: 26 }, lL: { f: [-2, 7] }, lR: { f: [20, 50], ft: -40 } }),
       ST({ hip: [0, 92], aL: { h: [16, 150], z: -18, kp: [4, 112], kpz: -26 }, aR: { h: [16, 150], z: 18, kp: [4, 112], kpz: 26 }, lL: { f: [-2, 7] }, lR: { f: [2, 7] } }),
     ),
   },
@@ -86,25 +89,21 @@ export const EXERCISES6 = [
     id: 'skipping', name: 'Hopserlauf auf der Stelle', equip: 'none', level: 1,
     muscles: ['Ausdauer', 'Waden', 'Hüftbeuger'], phases: ['main'], stress: ['knee'],
     tips: ['Kleiner Hüpfer auf einem Fuß, das andere Knie geht hoch', 'Der Arm gegenüber dem Knie schwingt nach oben', 'Leicht und federnd auf den Fußballen landen', 'Locker im Wechsel, wie Hopserlauf aus der Kindheit'],
-    view: 'side', cycle: 1200,
-    keys: quarter(
-      { hip: [0, 102], torso: 2, aL: { h: [-14, 100] }, aR: { h: [26, 178], kp: [20, 140] }, lL: { f: [18, 58], ft: -30 }, lR: { f: [2, 16], ft: -55 } },
-      { hip: [0, 91], torso: 2, aL: { h: [4, 104] }, aR: { h: [12, 120] }, lL: { f: [6, 20], ft: -30 }, lR: { f: [2, 7] } },
-      { hip: [0, 102], torso: 2, aR: { h: [-14, 100] }, aL: { h: [26, 178], kp: [20, 140] }, lR: { f: [18, 58], ft: -30 }, lL: { f: [-2, 16], ft: -55 } },
-      { hip: [0, 91], torso: 2, aR: { h: [4, 104] }, aL: { h: [12, 120] }, lR: { f: [6, 20], ft: -30 }, lL: { f: [-2, 7] } },
-    ),
+    view: 'side', cycle: 1100, ease: 'linear',
+    keys: skippingKeys(),
   },
   {
     id: 'starJump', name: 'Sternsprung', equip: 'none', level: 2,
     muscles: ['Ausdauer', 'Beine', 'Schultern'], phases: ['main'], stress: ['knee'],
     tips: ['Halbe Hocke, Arme vor dem Körper', 'Explosiv hochspringen und Arme und Beine weit zum Stern öffnen', 'Beine vor der Landung wieder schließen', 'Weich in der Hocke landen und gleich weiter'],
     view: 'front', cycle: 1700, box: { y0: -4, h: 236 },
+    // Arme bleiben gestreckt: in der Hocke schräg nach unten, beim Sprung über außen nach oben, bei der Landung seitlich runter
     keys: [
-      { t: 0, pose: FS({ hip: [0, 64], aL: { h: [-10, 76], z: 30 }, aR: { h: [10, 76], z: 30 }, lL: { f: [-14, 7], kp: [-16, 50], kpz: 50 }, lR: { f: [14, 7], kp: [16, 50], kpz: 50 } }) },
-      { t: 0.22, pose: FS({ hip: [0, 100], aL: { h: [-40, 170], z: 10 }, aR: { h: [40, 170], z: 10 }, lL: { f: [-16, 15], ft: -50 }, lR: { f: [16, 15], ft: -50 } }) },
+      { t: 0, pose: FS({ hip: [0, 64], aL: { h: [-18, 62], z: 26, str: true }, aR: { h: [18, 62], z: 26, str: true }, lL: { f: [-14, 7], kp: [-16, 50], kpz: 50 }, lR: { f: [14, 7], kp: [16, 50], kpz: 50 } }) },
+      { t: 0.22, pose: FS({ hip: [0, 100], aL: { h: [-40, 170], z: 10, str: true }, aR: { h: [40, 170], z: 10, str: true }, lL: { f: [-16, 15], ft: -50 }, lR: { f: [16, 15], ft: -50 } }) },
       { t: 0.38, pose: FS({ hip: [0, 118], aL: { h: [-74, 196], str: true }, aR: { h: [74, 196], str: true }, lL: { f: [-44, 38], ft: -40 }, lR: { f: [44, 38], ft: -40 } }) },
-      { t: 0.58, pose: FS({ hip: [0, 94], aL: { h: [-46, 130], z: 8 }, aR: { h: [46, 130], z: 8 }, lL: { f: [-14, 9], ft: -30 }, lR: { f: [14, 9], ft: -30 } }) },
-      { t: 0.78, pose: FS({ hip: [0, 64], aL: { h: [-10, 76], z: 30 }, aR: { h: [10, 76], z: 30 }, lL: { f: [-14, 7], kp: [-16, 50], kpz: 50 }, lR: { f: [14, 7], kp: [16, 50], kpz: 50 } }) },
+      { t: 0.58, pose: FS({ hip: [0, 94], aL: { h: [-62, 118], z: 6, str: true }, aR: { h: [62, 118], z: 6, str: true }, lL: { f: [-14, 9], ft: -30 }, lR: { f: [14, 9], ft: -30 } }) },
+      { t: 0.78, pose: FS({ hip: [0, 64], aL: { h: [-18, 62], z: 26, str: true }, aR: { h: [18, 62], z: 26, str: true }, lL: { f: [-14, 7], kp: [-16, 50], kpz: 50 }, lR: { f: [14, 7], kp: [16, 50], kpz: 50 } }) },
     ],
   },
   // =================== Kniefreundlich: ohne Sprung, ohne tiefe Beugung ===================
@@ -113,9 +112,10 @@ export const EXERCISES6 = [
     muscles: ['Ausdauer', 'Schultern', 'Trizeps'], phases: ['main'], stress: [],
     tips: ['Hüftbreit stehen, Knie locker', 'Abwechselnd schnell nach oben boxen, Arm fast gestreckt', 'Fersen heben sich im Rhythmus leicht mit', 'Bauch fest, kein Hohlkreuz'],
     view: 'front', cycle: 900, box: { y0: -4, h: 226 },
+    // Faust startet vor der Schulter (Ellbogen unten) und stößt gerade nach oben, der andere Arm kommt gleichzeitig zurück
     keys: [
-      { t: 0, pose: FS({ hip: [0, 95], aL: { h: [-22, 150], z: 14, kp: [-30, 122], kpz: 10 }, aR: { h: [14, 206], z: 6, str: true }, lL: { f: [-11, 9], ft: -30 }, lR: { f: [11, 9], ft: -30 } }) },
-      { t: 0.5, pose: FS({ hip: [0, 95], aL: { h: [-14, 206], z: 6, str: true }, aR: { h: [22, 150], z: 14, kp: [30, 122], kpz: 10 }, lL: { f: [-11, 9], ft: -30 }, lR: { f: [11, 9], ft: -30 } }) },
+      { t: 0, pose: FS({ hip: [0, 95], aL: { h: [-22, 150], z: 14, kp: [-30, 122], kpz: 10 }, aR: { h: [14, 206], z: 6, kp: [18, 180], kpz: 4 }, lL: { f: [-11, 9], ft: -30 }, lR: { f: [11, 9], ft: -30 } }) },
+      { t: 0.5, pose: FS({ hip: [0, 95], aL: { h: [-14, 206], z: 6, kp: [-18, 180], kpz: 4 }, aR: { h: [22, 150], z: 14, kp: [30, 122], kpz: 10 }, lL: { f: [-11, 9], ft: -30 }, lR: { f: [11, 9], ft: -30 } }) },
     ],
   },
   {
@@ -146,10 +146,10 @@ export const EXERCISES6 = [
     tips: ['Schritt zur Seite, den anderen Fuß kurz nachsetzen', 'Arme dabei von oben kräftig zur Brust ziehen, wie an einer Stange', 'Dann zur anderen Seite', 'Locker federnd, ohne Sprung'],
     view: 'front', cycle: 1800, box: { y0: -4, h: 226 },
     keys: quarter(
-      FS({ hip: [-14, 91], aL: { h: [-30, 196], z: 6, str: true }, aR: { h: [2, 196], z: 6, str: true }, lL: { f: [-36, 7], kp: [-36, 50], kpz: 40 }, lR: { f: [-2, 9], ft: -40, kp: [-2, 50], kpz: 40 } }),
-      FS({ hip: [-16, 89], aL: { h: [-40, 140], z: 6, kp: [-56, 128], kpz: 0 }, aR: { h: [8, 140], z: 6, kp: [24, 128], kpz: 0 }, lL: { f: [-36, 7], kp: [-36, 50], kpz: 40 }, lR: { f: [0, 7], kp: [0, 50], kpz: 40 } }),
-      FS({ hip: [14, 91], aL: { h: [-2, 196], z: 6, str: true }, aR: { h: [30, 196], z: 6, str: true }, lL: { f: [2, 9], ft: -40, kp: [2, 50], kpz: 40 }, lR: { f: [36, 7], kp: [36, 50], kpz: 40 } }),
-      FS({ hip: [16, 89], aL: { h: [-8, 140], z: 6, kp: [-24, 128], kpz: 0 }, aR: { h: [40, 140], z: 6, kp: [56, 128], kpz: 0 }, lL: { f: [0, 7], kp: [0, 50], kpz: 40 }, lR: { f: [36, 7], kp: [36, 50], kpz: 40 } }),
+      FS({ hip: [-14, 91], aL: { h: [-30, 196], z: 18, kp: [-34, 172], kpz: 2 }, aR: { h: [2, 196], z: 18, kp: [6, 172], kpz: 2 }, lL: { f: [-36, 7], kp: [-36, 50], kpz: 40 }, lR: { f: [-2, 9], ft: -40, kp: [-2, 50], kpz: 40 } }),
+      FS({ hip: [-16, 89], aL: { h: [-38, 138], z: 28, kp: [-56, 126], kpz: -4 }, aR: { h: [6, 138], z: 28, kp: [24, 126], kpz: -4 }, lL: { f: [-36, 7], kp: [-36, 50], kpz: 40 }, lR: { f: [0, 7], kp: [0, 50], kpz: 40 } }),
+      FS({ hip: [14, 91], aL: { h: [-2, 196], z: 18, kp: [-6, 172], kpz: 2 }, aR: { h: [30, 196], z: 18, kp: [34, 172], kpz: 2 }, lL: { f: [2, 9], ft: -40, kp: [2, 50], kpz: 40 }, lR: { f: [36, 7], kp: [36, 50], kpz: 40 } }),
+      FS({ hip: [16, 89], aL: { h: [-6, 138], z: 28, kp: [-24, 126], kpz: -4 }, aR: { h: [38, 138], z: 28, kp: [56, 126], kpz: -4 }, lL: { f: [0, 7], kp: [0, 50], kpz: 40 }, lR: { f: [36, 7], kp: [36, 50], kpz: 40 } }),
     ),
   },
 ];

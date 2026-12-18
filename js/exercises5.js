@@ -1,7 +1,7 @@
 // HomeForm – mehr Abwechslung beim Aufwärmen (15) und Dehnen (15)
 // Gleiches Format wie exercises.js. Aufwärmen: 30 s, Dehnen: gehalten (hold), 40 s bzw. 60 s mit Seitenwechsel.
 
-import { armSwingKeys, ytwKeys } from './motion.js';
+import { armSwingKeys, ytwKeys, reachUpKeys } from './motion.js';
 
 const ST = (o = {}) => ({ hip: [0, 93], torso: 0, aL: { h: [2, 91] }, aR: { h: [6, 91] }, lL: { f: [-3, 7] }, lR: { f: [3, 7] }, ...o });
 const FS = (o = {}) => ({ hip: [0, 93], torso: 0, aL: { h: [-27, 92] }, aR: { h: [27, 92] }, lL: { f: [-11, 7] }, lR: { f: [11, 7] }, ...o });
@@ -109,11 +109,12 @@ export const EXERCISES5 = [
     muscles: ['Ausdauer', 'Hüftbeuger', 'Beine'], phases: ['warmup'], stress: [],
     tips: ['Aufrecht stehen', 'Knie abwechselnd bis etwa Hüfthöhe heben', 'Arme schwingen gegengleich mit', 'Leise und gleichmäßig, ohne zu springen'],
     view: 'side', cycle: 1400, yaw: 25,
+    // Vorderer Arm im rechten Winkel, hinterer Arm fast gestreckt nach hinten; Fußspitze des gehobenen Beins zeigt nach unten
     keys: [
-      { t: 0, pose: ST({ aL: { h: [26, 108], kp: [6, 112] }, aR: { h: [-16, 96] }, lR: { f: [26, 50], ft: -10 } }) },
-      { t: 0.25, pose: ST({ aL: { h: [6, 98] }, aR: { h: [6, 98] } }) },
-      { t: 0.5, pose: ST({ aR: { h: [26, 108], kp: [6, 112] }, aL: { h: [-16, 96] }, lL: { f: [26, 50], ft: -10 } }) },
-      { t: 0.75, pose: ST({ aL: { h: [6, 98] }, aR: { h: [6, 98] } }) },
+      { t: 0, pose: ST({ aL: { h: [24, 114], kp: [4, 116] }, aR: { h: [-22, 98], str: true }, lR: { f: [24, 50], ft: -45 } }) },
+      { t: 0.25, pose: ST({ aL: { h: [4, 96], str: true }, aR: { h: [6, 96], str: true } }) },
+      { t: 0.5, pose: ST({ aR: { h: [24, 114], kp: [4, 116] }, aL: { h: [-22, 98], str: true }, lL: { f: [24, 50], ft: -45 } }) },
+      { t: 0.75, pose: ST({ aL: { h: [4, 96], str: true }, aR: { h: [6, 96], str: true } }) },
     ],
   },
   {
@@ -174,11 +175,8 @@ export const EXERCISES5 = [
     id: 'reachUp', name: 'Strecken auf die Zehen', equip: 'none', level: 1,
     muscles: ['Waden', 'Schultern', 'Rücken'], phases: ['warmup'], stress: [],
     tips: ['Hüftbreit stehen', 'Arme über den Kopf strecken und dabei auf die Zehenspitzen gehen', 'Ganz lang machen, kurz halten', 'Langsam die Fersen absenken und die Arme lockern'],
-    view: 'side', cycle: 2600,
-    keys: two(
-      ST({ aL: { h: [4, 0], z: -14, str: true }, aR: { h: [6, 0], z: 14, str: true } }),
-      ST({ hip: [0, 100], aL: { h: [6, 300], z: -16, str: true }, aR: { h: [8, 300], z: 16, str: true }, lL: { f: [-3, 13], ft: -45 }, lR: { f: [3, 13], ft: -45 } }),
-    ),
+    view: 'side', cycle: 2600, ease: 'linear', box: { h: 228 },
+    keys: reachUpKeys(),
   },
 
   // =================== Dehnen ===================

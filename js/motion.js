@@ -87,3 +87,28 @@ export const ytwKeys = () => sampled(40, (u) => {
   const arm = (sg) => ({ h: [51 + Math.cos(a) * reach, 27], z: sg * (19 + Math.sin(a) * reach), kp: [14, 27], kpz: sg * 62 });
   return { hip: [0, 13], torso: 87, cb: -12, head: 4, aL: arm(-1), aR: arm(1), lL: { f: [-87, 10], ft: 195 }, lR: { f: [-87, 10], ft: 195 } };
 });
+
+// Hopserlauf: kleiner Hüpfer auf dem Standbein, das andere Knie geht hoch, Arme gegengleich wie beim Laufen
+export const skippingKeys = () => sampled(32, (u) => {
+  const right = u < 0.5, v = (u * 2) % 1, lift = Math.sin(Math.PI * v), hop = Math.sin(Math.PI * Math.min(1, v / 0.7));
+  const swing = { f: [4 + 14 * lift, 7 + 48 * lift], ft: -15 - 30 * lift };
+  const stance = { f: [0, 7 + 7 * hop], ft: -12 - 38 * hop };
+  // Arm gegenüber dem hohen Knie nach vorn oben (Ellbogen ~90°), der andere nach hinten
+  const fwd = (sg) => ({ h: [mix(6, 30, lift), mix(100, 148, lift)], z: sg * 20, kp: [mix(-2, 14, lift), mix(120, 116, lift)], kpz: sg * 22 });
+  const back = (sg) => ({ h: [mix(4, -28, lift), mix(96, 104, lift)], z: sg * 20, str: true });
+  return {
+    hip: [0, 93 + 8 * hop], torso: 3, head: -2,
+    lL: right ? stance : swing, lR: right ? swing : stance,
+    aL: right ? fwd(-1) : back(-1), aR: right ? back(1) : fwd(1),
+  };
+});
+
+// Strecken auf die Zehen: gestreckte Arme gehen gleichmäßig vorn im Bogen nach oben, dabei Fersen hoch
+export const reachUpKeys = () => sampled(32, (u) => {
+  const r = (1 - Math.cos(2 * Math.PI * u)) / 2; // 0 unten → 1 oben → 0
+  const a = r * 178 * R, toe = ramp(r, 0.55, 1);
+  const hip = [0, 93 + 7 * toe], sh = [hip[0], hip[1] + 52];
+  const arm = (sg, d) => ({ h: [sh[0] + d + Math.sin(a) * 55, sh[1] - Math.cos(a) * 55], z: sg * (14 + 2 * r), str: true });
+  const foot = (d) => ({ f: [d + 6 * toe, 7 + 6 * toe], ft: -12 - 33 * toe });
+  return { hip, torso: 0, aL: arm(-1, 4), aR: arm(1, 6), lL: foot(-3), lR: foot(3) };
+});

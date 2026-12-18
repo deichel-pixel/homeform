@@ -121,7 +121,12 @@ export function computePose(p, view) {
     let aT = a.h ? lift(a.h[0], a.h[1], (a.z ?? (side ? sg * 20 : 0)) + sz) : add(shS, [0, -56, 0]);
     // str: Arm bleibt gestreckt, die Hand liegt immer in voller Armlänge in Zielrichtung (Swing, Holzhacker)
     if (joinT) aT = joinT;
-    else if (a.str) aT = add(shS, mul(norm(sub(aT, shS)), SEG.ua + SEG.fa - 0.3));
+    else if (a.str) {
+      // str als Anteil 0…1: zwischen einem gestreckten und einem gebeugten Schlüsselbild geht der Arm weich über
+      const wS = a.str === true ? 1 : a.str;
+      const S0 = add(shS, mul(norm(sub(aT, shS)), SEG.ua + SEG.fa - 0.3));
+      aT = wS >= 1 ? S0 : add(mul(aT, 1 - wS), mul(S0, wS));
+    }
     else if (a.reach) aT = add(shS, mul(norm(sub(aT, shS)), a.reach));
     // hh: Hand am Hinterkopf, Ellbogen zeigt seitlich weg; folgt Neigung (torso/cb) und Drehung (tw)
     let hhPole = null;
@@ -188,7 +193,7 @@ function normPose(p, view) {
   if (p.sz === undefined) delete n.sz;
   for (const s of ['L', 'R']) {
     const sg = s === 'L' ? -1 : 1;
-    if (p['a' + s]?.h) n['a' + s] = { z: side ? sg * 20 : 0, ...p['a' + s] };
+    if (p['a' + s]?.h) n['a' + s] = { z: side ? sg * 20 : 0, ...p['a' + s], str: p['a' + s].str ? 1 : 0 };
     if (p['l' + s]?.f) n['l' + s] = { z: side ? sg * 10 : 0, ...(p['l' + s].fr === undefined ? { ft: -12 } : {}), ...p['l' + s] };
   }
   NORM.set(p, n);
