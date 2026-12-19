@@ -192,7 +192,7 @@ export const EXERCISES4 = [
     id: 'oneArmOverheadTricep', name: 'Einarmiges Trizepsdrücken über Kopf', equip: 'db', level: 1,
     muscles: ['Trizeps'], phases: ['main'], stress: ['shoulder'], db: 'R', dbN: 1, sides: true, grip: 'xs', hot: ['ua.R'],
     griff: 'Eine Hantel, Handfläche zeigt nach innen',
-    tips: ['Hantel mit einer Hand über den Kopf strecken', 'Oberarm bleibt senkrecht neben dem Kopf, Ellbogen zeigt zur Decke', 'Hantel hinter den Kopf senken, nur der Unterarm bewegt sich', 'Nach der Hälfte Arm wechseln, die freie Hand kann den Oberarm stützen'],
+    tips: ['Hantel mit einer Hand über den Kopf strecken', 'Oberarm bleibt senkrecht neben dem Kopf, Ellbogen zeigt zur Decke', 'Hantel hinter den Kopf senken, nur der Unterarm bewegt sich', 'Die freie Hand kann den Oberarm stützen'],
     view: 'side', cycle: 2600, box: { y0: -4 }, yaw: 35,
     keys: two(
       ST({ aR: { h: [-18, 152], z: 10, k: [6, 186], kz: 14 } }),
@@ -203,7 +203,7 @@ export const EXERCISES4 = [
     id: 'dbSideBend', name: 'Seitbeugen mit Hantel', equip: 'db', level: 1,
     muscles: ['seitlicher Bauch', 'unterer Rücken'], phases: ['main'], stress: ['back'], db: 'R', dbN: 1, sides: true, grip: 'z',
     griff: 'Eine Hantel seitlich am Körper, Handfläche zeigt zum Bein',
-    tips: ['Aufrecht stehen, Hantel in einer Hand, die andere Hand an der Hüfte', 'Langsam zur Hantelseite beugen, die Hantel gleitet am Bein entlang nach unten', 'Nur zur Seite, nicht nach vorn kippen, Hüfte bleibt ruhig', 'Mit der gegenüberliegenden Rumpfseite zurück nach oben ziehen; nach der Hälfte Seite wechseln'],
+    tips: ['Aufrecht stehen, Hantel in einer Hand, die andere Hand an der Hüfte', 'Langsam zur Hantelseite beugen, die Hantel gleitet am Bein entlang nach unten', 'Nur zur Seite, nicht nach vorn kippen, Hüfte bleibt ruhig', 'Mit der gegenüberliegenden Rumpfseite zurück nach oben ziehen'],
     view: 'front', cycle: 2800, box: { y0: -4 },
     keys: two(
       FS({ torso: -6, aR: { h: [26, 0], str: true }, aL: { h: [-24, 94], z: 4, kp: [-44, 112], kpz: 0 } }),
@@ -271,7 +271,7 @@ export const EXERCISES4 = [
     id: 'oneArmRowBench', name: 'Einarmiges Rudern auf der Bank', equip: 'db', needs: 'box', level: 1,
     muscles: ['Rücken', 'Bizeps'], phases: ['main'], stress: [], db: 'R', dbN: 1, sides: true, grip: 'x',
     griff: 'Neutraler Griff: Handfläche zeigt zum Körper',
-    tips: ['Ein Knie und dieselbe Hand auf die Kiste, anderer Fuß am Boden', 'Rücken flach wie ein Tisch', 'Hantel zur Hüfte ziehen, Ellbogen eng am Körper', 'Langsam ablassen, nach der Hälfte Seite wechseln'],
+    tips: ['Ein Knie und dieselbe Hand auf die Kiste, anderer Fuß am Boden', 'Rücken flach wie ein Tisch', 'Hantel zur Hüfte ziehen, Ellbogen eng am Körper', 'Langsam ablassen'],
     view: 'side', cycle: 2600, box: { x0: -90, w: 200 }, yaw: 30,
     props: [{ u0: -52, u1: 54, v0: 0, v1: 42, w0: -26, w1: 6 }],
     keys: two(
@@ -294,7 +294,7 @@ export const EXERCISES4 = [
     id: 'boxStepUp', name: 'Step-up mit Hanteln', equip: 'db', needs: 'box', level: 2,
     muscles: ['Beine', 'Po'], phases: ['main'], stress: ['knee'], sides: true, db: true, grip: 'x', easier: 'stepUp',
     griff: 'Hanteln hängen seitlich, Handflächen zeigen zum Körper',
-    tips: ['Ganzer Fuß auf die Kiste', 'Über das vordere Bein hochdrücken, nicht vom hinteren abstoßen', 'Oben aufrecht stehen, Hanteln hängen ruhig', 'Kontrolliert zurück, nach der Hälfte Bein wechseln'],
+    tips: ['Ganzer Fuß auf die Kiste', 'Über das vordere Bein hochdrücken, nicht vom hinteren abstoßen', 'Oben aufrecht stehen, Hanteln hängen ruhig', 'Kontrolliert zurück'],
     view: 'side', cycle: 3000, box: { y0: -8, h: 230 }, props: [{ u0: 18, u1: 62, v0: 0, v1: 40 }],
     // rechter Fuß auf die Kiste → über das rechte Bein hoch, linkes Knie zieht gebeugt nach → oben stehen
     // → linker Fuß zurück auf den Boden → rechter Fuß folgt

@@ -23,7 +23,7 @@ export const EXERCISES5 = [
   {
     id: 'legSwingFront', name: 'Beinpendel vor und zurück', equip: 'none', level: 1,
     muscles: ['Hüfte', 'hintere Oberschenkel', 'Hüftbeuger'], phases: ['warmup'], stress: [], sides: true,
-    tips: ['Seitlich zur Wand stellen oder Arme zur Seite strecken', 'Ein Bein locker nach vorn und hinten schwingen', 'Oberkörper bleibt aufrecht, Schwung kommt aus der Hüfte', 'Langsam größer werden, nach der Hälfte Bein wechseln'],
+    tips: ['Seitlich zur Wand stellen oder Arme zur Seite strecken', 'Ein Bein locker nach vorn und hinten schwingen', 'Oberkörper bleibt aufrecht, Schwung kommt aus der Hüfte', 'Langsam größer werden'],
     view: 'side', cycle: 1600, yaw: 20,
     keys: two(
       ST({ torso: -4, aL: { h: [2, 138], z: -64 }, aR: { h: [2, 138], z: 64 }, lR: { f: [54, 30], ft: 10 } }),
@@ -33,7 +33,7 @@ export const EXERCISES5 = [
   {
     id: 'legSwingSide', name: 'Beinpendel seitlich', equip: 'none', level: 1,
     muscles: ['Hüfte', 'Innenschenkel', 'seitlicher Po'], phases: ['warmup'], stress: [], sides: true,
-    tips: ['Arme zur Seite strecken oder an einer Wand festhalten', 'Ein Bein seitlich nach außen schwingen', 'Dann vor dem Standbein vorbei zur anderen Seite', 'Hüfte zeigt nach vorn, nach der Hälfte Bein wechseln'],
+    tips: ['Arme zur Seite strecken oder an einer Wand festhalten', 'Ein Bein seitlich nach außen schwingen', 'Dann vor dem Standbein vorbei zur anderen Seite', 'Hüfte zeigt nach vorn'],
     view: 'front', cycle: 1600, box: { y0: -4 },
     keys: [
       { t: 0, pose: FS({ hip: [-4, 93], torso: -6, aL: { h: [-80, 134], str: true }, aR: { h: [80, 134], str: true }, lL: { f: [-11, 7] }, lR: { f: [53, 21], kp: [30, 56], kpz: 40 } }) },
@@ -65,7 +65,7 @@ export const EXERCISES5 = [
   {
     id: 'lungeTwist', name: 'Ausfallschritt mit Drehung', equip: 'none', level: 1,
     muscles: ['Beine', 'Po', 'seitlicher Bauch'], phases: ['warmup'], stress: ['knee'], sides: true,
-    tips: ['Schrittstellung, Hände locker am Hinterkopf', 'In den Ausfallschritt sinken, das hintere Knie geht Richtung Boden', 'Unten den Oberkörper zum vorderen Bein drehen', 'Zurück zur Mitte und hoch; nach der Hälfte Bein wechseln'],
+    tips: ['Schrittstellung, Hände locker am Hinterkopf', 'In den Ausfallschritt sinken, das hintere Knie geht Richtung Boden', 'Unten den Oberkörper zum vorderen Bein drehen', 'Zurück zur Mitte und hoch'],
     view: 'side', cycle: 3000, yaw: 30,
     keys: two(
       { hip: [-2, 80], torso: 0, ...HH, lR: { f: [40, 7] }, lL: { f: [-48, 9], ft: -50 } },
@@ -183,7 +183,7 @@ export const EXERCISES5 = [
   {
     id: 'figureFour', name: 'Liegende Figur-4-Dehnung', equip: 'none', level: 1,
     muscles: ['Po', 'Hüfte'], phases: ['cooldown'], stress: [], sides: true, hold: true,
-    tips: ['Rückenlage, beide Füße aufgestellt', 'Den rechten Knöchel auf das linke Knie legen, das rechte Knie fällt nach außen: Die Beine bilden eine „4“', 'Mit beiden Händen hinter den linken Oberschenkel greifen und ihn zur Brust ziehen', 'Dehnung im rechten Po; Kopf und Schultern bleiben entspannt'],
+    tips: ['Rückenlage, beide Füße aufgestellt', 'Einen Knöchel auf das andere Knie legen, das angewinkelte Knie fällt nach außen: Die Beine bilden eine „4“', 'Mit beiden Händen hinter den Oberschenkel des unteren Beins greifen und ihn zur Brust ziehen', 'Dehnung im Po auf der Seite des überkreuzten Beins; Kopf und Schultern bleiben entspannt'],
     view: 'side', cycle: 7000, box: { x0: -100 }, yaw: 130,
     keys: hold3(
       // Ausgang: beide Füße aufgestellt → rechter Knöchel auf das linke Knie, rechtes Knie fällt nach außen
@@ -273,7 +273,7 @@ export const EXERCISES5 = [
   {
     id: 'kneeToChest', name: 'Knie zur Brust im Liegen', equip: 'none', level: 1,
     muscles: ['Po', 'unterer Rücken'], phases: ['cooldown'], stress: [], sides: true, hold: true,
-    tips: ['Rückenlage, ein Bein lang am Boden', 'Das andere Knie mit beiden Händen zur Brust ziehen', 'Kopf und Schultern bleiben entspannt liegen', 'Ruhig atmen, nach der Hälfte Bein wechseln'],
+    tips: ['Rückenlage, ein Bein lang am Boden', 'Das andere Knie mit beiden Händen zur Brust ziehen', 'Kopf und Schultern bleiben entspannt liegen', 'Ruhig atmen'],
     view: 'side', cycle: 7000, box: { x0: -100 }, yaw: 35,
     keys: hold3(
       SUP({ lL: { f: [83, 8], ft: 90 }, lR: { f: [83, 8], ft: 90 } }),
@@ -306,7 +306,7 @@ export const EXERCISES5 = [
   {
     id: 'wristStretch', name: 'Unterarm-Dehnung', equip: 'none', level: 1,
     muscles: ['Unterarme'], phases: ['cooldown'], stress: ['wrist'], sides: true, hold: true,
-    tips: ['Einen Arm gestreckt nach vorn, Handfläche nach vorn, Finger zeigen nach unten', 'Mit der anderen Hand die Finger sanft zum Körper ziehen', 'Halten, dann Handfläche nach unten drehen und die Handoberseite dehnen', 'Nach der Hälfte Arm wechseln'],
+    tips: ['Einen Arm gestreckt nach vorn, Handfläche nach vorn, Finger zeigen nach unten', 'Mit der anderen Hand die Finger sanft zum Körper ziehen', 'Halten, dann Handfläche nach unten drehen und die Handoberseite dehnen'],
     view: 'side', cycle: 7000, yaw: 15,
     keys: hold3(
       ST(),

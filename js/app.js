@@ -6,7 +6,7 @@ import { weekBars, testLine } from './charts.js';
 import { EXERCISES, byId, EQUIP_LABEL, PHASE_LABEL, MUSCLE_GROUP } from './exercises.js';
 import {
   LEVELS, TAKT, MINUTES, FOCUS_LABEL, effDays, splitFor, splitName,
-  buildWorkout, timeline, totalSecs, alternatives, bestAlternative,
+  buildWorkout, timeline, retimeline, totalSecs, alternatives, bestAlternative,
   describe, stepLabel, hardId, FORMAT_LABEL, FORMAT_INFO, continueIdx, rankedAlternatives,
   migrateProfile, allocate, adjWeights, itemLabel, dbItems, dbText, materials, trainedMuscles,
 } from './plan.js';
@@ -49,9 +49,25 @@ if (S.settings.askSore === undefined) S.settings.askSore = true;
 if (S.settings.volume === undefined) S.settings.volume = 100;
 const save = () => localStorage.setItem(KEY, JSON.stringify(S));
 
+// ---------- Namenssuche in der Übungsübersicht ----------
+// Groß/klein, Akzente, Binde- und Leerzeichen sind egal; „liegestuetz“ und „liegestutz“ finden beide „Liegestütz“.
+const plain = (s) => s.toLowerCase().replace(/ß/g, 'ss').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[’'`´"“”„]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
+const umlaut = (s) => s.replace(/([aou])e/g, '$1'); // ae/oe/ue wie ä/ö/ü
+// −1 = kein Treffer, 0 = Name beginnt so, 1 = ein Wort beginnt so, 2 = kommt irgendwo vor
+function nameMatch(name, query) {
+  const test = (n, q) => {
+    if (!q) return -1;
+    const hay = `${n} ${n.replace(/ /g, '')}`, words = q.split(' ');
+    if (!words.every((w) => hay.includes(w))) return -1;
+    return n.startsWith(q) || n.replace(/ /g, '').startsWith(q.replace(/ /g, '')) ? 0 : ` ${n}`.includes(` ${words[0]}`) ? 1 : 2;
+  };
+  const n = plain(name), q = plain(query), r = [test(n, q), test(umlaut(n), umlaut(q))].filter((x) => x >= 0);
+  return r.length ? Math.min(...r) : -1;
+}
+
 // ---------- Muskelgruppen für den Filter in der Übungsübersicht ----------
 const MUSCLE_GROUPS = ['Brust', 'Rücken', 'Schultern', 'Bizeps', 'Trizeps', 'Unterarme', 'Bauch', 'Po', 'Oberschenkel', 'Waden', 'Hüfte', 'Ausdauer'];
-const LIB = { f: 'all', m: '' };
+const LIB = { f: 'all', m: '', q: '' }; // Filter, Muskel, Suchtext
 const DISCLAIMER = 'Hinweis: HomeForm ersetzt keine ärztliche Beratung. Bei Schmerzen, Verletzungen oder Erkrankungen sprich vor dem Training mit einer Ärztin oder einem Arzt. Training auf eigene Gefahr.';
 
 // ---------- Hilfen ----------
@@ -189,7 +205,7 @@ const stopTimer = () => { clearInterval(timer); timer = null; };
 
 function mountFigs(root) {
   root.querySelectorAll('[data-fig]').forEach((el) => {
-    new Figure(el, byId(el.dataset.fig));
+    new Figure(el, byId(el.dataset.fig), { mirror: el.hasAttribute('data-mir') });
     if (el.hasAttribute('data-rot')) {
       enableRotate(el);
       el.addEventListener('yaw', () => document.querySelectorAll(`[data-bar="${el.id}"] button`).forEach((b) => b.classList.remove('on')));
@@ -247,9 +263,9 @@ function closeModal() { modal.hidden = true; modal.innerHTML = ''; MACT = {}; }
 let figN = 0;
 const fig = (id, cls = 'lg') => `<div class="figbox ${cls}" data-fig="${id}"></div>`;
 const ANGLES = [['0', 'Seite'], ['45', 'Schräg'], ['90', 'Vorne'], ['180', 'Andere Seite'], ['spin', '360°']];
-const figRot = (id, cls = 'lg') => {
+const figRot = (id, cls = 'lg', mirror = false) => {
   const fid = 'fx' + ++figN;
-  return `<div class="figbox ${cls}" id="${fid}" data-fig="${id}" data-rot></div>
+  return `<div class="figbox ${cls}" id="${fid}" data-fig="${id}" data-rot${mirror ? ' data-mir' : ''}></div>
     <div class="anglebar" data-bar="${fid}">${(canTop(byId(id)) ? [...ANGLES.slice(0, 4), ['top', 'Oben'], ANGLES[4]] : ANGLES).map(([v, t]) => `<button data-yaw="${v}" data-for="${fid}">${t}</button>`).join('')}</div>`;
 };
 const footer = (label, ok = true, act = 'next') =>
@@ -809,7 +825,7 @@ function showPreview(keep = false) {
   const warm = group(w.warmup).map((x) => exRow(x.id, `${x.secs} s`)).join('');
   const row = (id) => {
     const e = byId(id);
-    return exRow(id, [hardId(w) === id ? hardTag(w) : '', e.muscles.slice(0, 2).join(', '), dbText(w, id), e.sides ? 'beide Seiten' : ''].filter(Boolean).join(' · '),
+    return exRow(id, [hardId(w) === id ? hardTag(w) : '', e.muscles.slice(0, 2).join(', '), dbText(w, id), e.sides ? 'Seiten im Wechsel' : ''].filter(Boolean).join(' · '),
       `<button class="swapbtn" data-act="swap" data-v="${id}" aria-label="${e.name} tauschen">⇄</button><button class="swapbtn" data-act="strike" data-v="${id}" aria-label="${e.name} rausstreichen">✕</button>`);
   };
   const rows = (idx) => idx.map((mi) => row(w.main[mi])).join('');
@@ -928,6 +944,7 @@ function toast(msg) {
   let t = document.getElementById('toast');
   if (!t) { t = document.createElement('div'); t.id = 'toast'; t.className = 'toast'; document.body.appendChild(t); }
   t.textContent = msg;
+  t.classList.toggle('up', !!PL);
   t.classList.add('show');
   clearTimeout(toast.h);
   toast.h = setTimeout(() => t.classList.remove('show'), 1800);
@@ -951,10 +968,46 @@ function playerStep(i) {
   const st = PL.steps[i];
   if (!st) return workoutDone();
   PL.left = st.secs;
-  PL.half = false;
   renderPlayer();
   if (st.kind === 'work') Sound.go();
   startTick();
+}
+
+// Übung mit beiden Seiten in einem Satz (st.side 'RL'): 0 = rechte Seite, 1 = Wechselpause, 2 = linke Seite
+const sideHalf = (st) => (st.secs - st.sw) / 2;
+const sidePhase = (st, left) => (st.side !== 'RL' ? 0 : left > sideHalf(st) + st.sw ? 0 : left > sideHalf(st) ? 1 : 2);
+const sideNow = (st, left) => (st.side === 'RL' ? (sidePhase(st, left) ? 'L' : 'R') : st.side);
+const SIDE_NAME = { R: 'Rechte Seite', L: 'Linke Seite' };
+const sideTag = (side) => (side === 'L' ? `<i>←</i><span>${SIDE_NAME.L}</span>` : `<span>${SIDE_NAME.R}</span><i>→</i>`);
+// Zeigt die Animation die andere Seite als die, die dran ist?
+const isMirrored = (id, side) => !!side && side !== byId(id).shows;
+
+const stepTip = (e) => (e.griff && PL.i % 2 === 0 ? 'Griff: ' + e.griff : e.tips[PL.i % e.tips.length]);
+
+// Seitenwechsel innerhalb eines Satzes: Abzeichen, Figur und Hinweis umstellen, ohne den Player neu aufzubauen
+function tickSide(st) {
+  const sp = sidePhase(st, PL.left);
+  if (sp !== PL.sp) {
+    PL.sp = sp;
+    if (sp === 1) Sound.side(); else if (sp === 2) Sound.go();
+    const tag = $('#sidetag'), side = sideNow(st, PL.left);
+    if (tag) tag.innerHTML = sideTag(side);
+    $('.pfig .figbox')?._fig?.setMirror(isMirrored(st.id, side));
+    $('.pfig .anglebar button.on')?.classList.remove('on');
+    const b = $('#swb'), note = $('#sidenote');
+    if (b) b.hidden = sp !== 1;
+    if (note) note.textContent = stepTip(byId(st.id));
+    PL.swn = null;
+  }
+  if (sp === 1) {
+    const n = Math.ceil(PL.left - sideHalf(st));
+    if (n !== PL.swn) {
+      PL.swn = n;
+      const el = $('#swn');
+      if (el) el.textContent = n;
+      if (n <= 3 && n > 0) Sound.tick();
+    }
+  }
 }
 
 function startTick() {
@@ -978,12 +1031,7 @@ function startTick() {
     const pt = $('#ppct');
     if (pt) pt.textContent = `${Math.floor(pct)} %`;
     if (s !== lastSec) { lastSec = s; if (s <= 3 && s > 0) Sound.tick(); }
-    if (st.kind === 'work' && byId(st.id).sides && !PL.half && PL.left <= st.secs / 2) {
-      PL.half = true;
-      Sound.side();
-      const n = $('#sidenote');
-      if (n) { n.textContent = '↔ Seite wechseln!'; n.classList.add('flash'); }
-    }
+    if (st.side === 'RL' && PL.left > 0) tickSide(st);
     if (PL.left <= 0) {
       // War die App im Hintergrund (z. B. Musik-App), kann mehr Zeit vergangen sein als der Schritt hatte:
       // ganze verpasste Schritte überspringen und den Rest vom nächsten abziehen.
@@ -1024,8 +1072,15 @@ function renderPlayer() {
   const id = work ? st.id : st.next;
   const e = byId(id);
   const C = 2 * Math.PI * 100;
-  const tip = e.griff && PL.i % 2 === 0 ? 'Griff: ' + e.griff : e.tips[PL.i % e.tips.length];
+  const tip = stepTip(e);
   const canSwap = st.phase === 'main' && (work || st.next);
+  // Seite: in der Pause schon die der nächsten Übung zeigen
+  const sst = work ? st : PL.steps[PL.i + 1] || st;
+  const side = work ? sideNow(st, PL.left) : sst.side === 'RL' ? 'R' : sst.side;
+  PL.sp = work ? sidePhase(st, PL.left) : 0;
+  PL.swn = null;
+  const note = PL.sp ? tip : sst.side === 'RL' ? (work ? 'Zur Hälfte gibt es 5 s Pause zum Seitenwechsel.' : 'Erst rechts, dann links, mit 5 s zum Wechseln.')
+    : sst.side === 'R' ? 'Nur rechts, links kommt beim nächsten Mal.' : tip;
   render(`
     <div class="player ${work ? 'is-work' : 'is-rest'}">
       <div class="obhead">
@@ -1034,21 +1089,24 @@ function renderPlayer() {
         <span id="ppct" class="pct">${Math.floor(mainPct())} %</span>`}
       </div>
       <p class="phase">${phaseLabel(st, w)}</p>
-      <div class="pfig">${figRot(id, 'lg')}</div>
+      <div class="pfig">${figRot(id, 'lg', isMirrored(id, side))}
+        ${work && st.side === 'RL' ? `<div class="swb" id="swb" ${PL.sp === 1 ? '' : 'hidden'}><b>Seite wechseln!</b><span id="swn">${st.sw}</span></div>` : ''}</div>
       <div class="stack" style="margin-top:14px">
         <div class="row spread">
           <h2>${work ? '' : '<span class="muted small" style="display:block;font-weight:600">Als Nächstes</span>'}${e.name}</h2>
+          <button class="back favbig ${isFav(id) ? 'on' : ''}" data-act="fav" aria-label="Favorit" aria-pressed="${isFav(id)}">${isFav(id) ? '♥' : '♡'}</button>
         </div>
+        ${side ? `<div class="sidetag" id="sidetag">${sideTag(side)}</div>` : ''}
         ${hardId(w) === id || dbText(w, id) ? `<div class="row" style="gap:6px;flex-wrap:wrap">${hardId(w) === id ? hardTag(w) : ''}${dbText(w, id) ? `<span class="tag acc">🏋 ${dbText(w, id)}</span>` : ''}</div>` : ''}
-        <p class="muted small" id="sidenote">${e.sides ? (work ? 'Nach der Hälfte piept es: dann Seite wechseln.' : 'Beide Seiten, Wechsel nach der Hälfte.') : tip}</p>
+        <p class="muted small" id="sidenote">${note}</p>
       </div>
       <div class="prow">
         <div class="timer sm">
           <svg viewBox="0 0 220 220"><circle class="bg" cx="110" cy="110" r="100"/><circle class="fg" id="ring" cx="110" cy="110" r="100" stroke-dasharray="${C}" stroke-dashoffset="${C * (1 - PL.left / st.secs)}"/></svg>
           <div class="num"><div><span id="tnum">${Math.ceil(PL.left)}</span><small>${work ? 'Sekunden' : 'Pause'}</small></div></div>
         </div>
+        ${work ? '' : '<button class="chip plus" data-act="more" aria-label="Pause um 15 Sekunden verlängern">+15 s</button>'}
       </div>
-      ${work ? '' : '<div class="row" style="justify-content:center;margin-top:8px"><button class="chip plus" data-act="more">+15 s Pause</button></div>'}
       ${st.phase === 'warmup' ? '<div class="row" style="justify-content:center;margin-top:8px"><button class="chip plus" data-act="nowarm">Schon warm? Aufwärmen überspringen</button></div>' : ''}
       <div class="controls">
         <button data-act="prev" aria-label="Zurück">⏮</button>
@@ -1068,7 +1126,12 @@ function renderPlayer() {
       b.textContent = PL.paused ? '▶' : '⏸';
       b.setAttribute('aria-label', PL.paused ? 'Weiter' : 'Pause');
     },
-    prev: () => playerStep(Math.max(0, PL.i - (PL.steps[PL.i].secs - PL.left < 2 && PL.i > 0 ? 1 : 0))),
+    prev: () => {
+      const i = Math.max(0, PL.i - (PL.steps[PL.i].secs - PL.left < 2 && PL.i > 0 ? 1 : 0));
+      // Ab hier neu verteilen: Wurde inzwischen getauscht, kommt auch beim Zurückgehen die neue Übung mit der passenden Seite
+      if (i < PL.i) PL.steps = retimeline(PL.w, PL.steps, i);
+      playerStep(i);
+    },
     skip: () => playerStep(PL.i + 1),
     // Schon warm (z. B. nach einem Spaziergang): direkt zum „Gleich geht’s los“ vor dem Hauptteil
     nowarm: () => playerStep(PL.steps.findIndex((s) => s.phase !== 'warmup')),
@@ -1079,13 +1142,20 @@ function renderPlayer() {
       renderPlayer();
       startTick();
     },
+    // Herz: nur den Knopf ändern, der Timer und die Figur laufen weiter
+    fav: (_, b) => {
+      toggleFav(id);
+      const on = isFav(id);
+      b.textContent = on ? '♥' : '♡';
+      b.classList.toggle('on', on);
+      b.setAttribute('aria-pressed', on);
+    },
     swap: () => {
       if (!swapNext(id)) return;
-      PL.steps = timeline(PL.w);
+      PL.steps = retimeline(PL.w, PL.steps, PL.i);
       const ns = PL.steps[PL.i];
       // Während der Übung: neue Übung bekommt die volle Zeit. In der Pause läuft die Restpause weiter.
-      if (ns.kind === 'work') { PL.left = ns.secs; PL.half = false; }
-      else PL.left = Math.min(PL.left, ns.secs);
+      if (ns.kind === 'work') PL.left = ns.secs;
       renderPlayer();
       startTick();
     },
@@ -1196,23 +1266,63 @@ const TABS = {
     let list = EXERCISES.filter((e) => filter === 'all' || (filter === 'fav' ? favs.includes(e.id) : e.phases.includes(filter) || e.equip === filter || e.needs === filter));
     if (m) list = list.filter((e) => rank(e) >= 0).sort((a, b) => rank(a) - rank(b));
     const f = (k, t) => `<button class="chip ${filter === k ? 'on' : ''}" data-act="filter" data-v="${k}">${t}</button>`;
-    render(`
-      <div class="stack-lg">
-        <div class="stack"><h1>Übungen</h1><p class="muted small">${EXERCISES.length} Übungen, alle animiert. Tipp eine Übung an, um sie aus allen Winkeln zu sehen.</p></div>
-        <div class="chips">${f('all', 'Alle')}${f('fav', '♥ Favoriten')}${f('warmup', 'Aufwärmen')}${f('main', 'Workout')}${f('cooldown', 'Dehnen')}${f('db', 'Kurzhanteln')}${f('bar', 'Stange')}${f('box', 'Kiste')}</div>
-        <select class="sel wide" data-chg="muscle" aria-label="Nach Muskel filtern">
-          <option value="">Alle Muskeln</option>${MUSCLE_GROUPS.map((g) => `<option value="${g}" ${m === g ? 'selected' : ''}>${g}</option>`).join('')}
-        </select>
-        ${m ? `<p class="small muted">${list.length} Übungen für ${m}${list.length ? ', Hauptmuskel zuerst' : ''}.</p>` : ''}
-        <div class="grid">${list.map((e) => `
+    const card = (e) => `
           <button class="excard" data-act="open" data-v="${e.id}">
             <span class="favbtn ${favs.includes(e.id) ? 'on' : ''}" data-act="fav" data-v="${e.id}" role="button" aria-label="Favorit">${favs.includes(e.id) ? '♥' : '♡'}</span>
             ${fig(e.id, '')}
             <div class="t">${e.name}</div><div class="d">${e.muscles.join(', ')}</div>
-          </button>`).join('')}</div>
-        ${filter === 'fav' && !list.length ? '<p class="muted">Noch keine Favoriten. Tipp bei einer Übung auf ♡, dann kommt sie in deinen Workouts etwas öfter dran.</p>' : ''}
+          </button>`;
+    render(`
+      <div class="stack-lg">
+        <div class="stack"><h1>Übungen</h1><p class="muted small">${EXERCISES.length} Übungen, alle animiert. Tipp eine Übung an, um sie aus allen Winkeln zu sehen.</p></div>
+        <div class="searchbox"><input id="libq" type="text" inputmode="search" enterkeyhint="search" placeholder="Übung suchen" aria-label="Übung suchen" maxlength="40" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"><button id="libx" data-act="clearq" aria-label="Suche löschen" hidden>✕</button></div>
+        <div class="stack-lg" id="libfilter"><div class="chips">${f('all', 'Alle')}${f('fav', '♥ Favoriten')}${f('warmup', 'Aufwärmen')}${f('main', 'Workout')}${f('cooldown', 'Dehnen')}${f('db', 'Kurzhanteln')}${f('bar', 'Stange')}${f('box', 'Kiste')}</div>
+        <select class="sel wide" data-chg="muscle" aria-label="Nach Muskel filtern">
+          <option value="">Alle Muskeln</option>${MUSCLE_GROUPS.map((g) => `<option value="${g}" ${m === g ? 'selected' : ''}>${g}</option>`).join('')}
+        </select></div>
+        <p class="small muted" id="libinfo"></p>
+        <div class="grid" id="libgrid"></div>
       </div>`,
-    { filter: (v) => TABS.library(v), muscle: (_, v) => { LIB.m = v; TABS.library(); }, open: (v) => showExercise(v), fav: (v) => { toggleFav(v); TABS.library(filter, true); } }, { tab: 'library', keepScroll: keep || filter !== 'all' || !!m });
+    { filter: (v) => { LIB.q = ''; TABS.library(v); }, muscle: (_, v) => { LIB.q = ''; LIB.m = v; TABS.library(); }, clearq: () => { inp.value = ''; LIB.q = ''; show(); inp.focus(); }, open: (v) => showExercise(v), fav: (v) => { toggleFav(v); TABS.library(filter, true); } }, { tab: 'library', keepScroll: keep || filter !== 'all' || !!m });
+
+    // Suche nach dem Namen, immer durch alle Übungen. Beim Tippen wird nur die Liste angepasst, nicht die Seite:
+    // sonst verliert das Feld den Fokus und am Handy geht die Tastatur zu.
+    const inp = $('#libq'), grid = $('#libgrid'), info = $('#libinfo');
+    let shown = null; // was gerade in der Liste steht: 'filter' oder 'all'
+    const fill = (what, items) => {
+      if (shown === what) return;
+      shown = what;
+      grid.innerHTML = items.map(card).join('');
+      mountFigs(grid);
+    };
+    const show = () => {
+      const q = LIB.q.trim();
+      $('#libx').hidden = !LIB.q;
+      $('#libfilter').hidden = !!q; // Filter gelten bei der Suche nicht; ohne sie stehen die Treffer über der Tastatur
+      if (!q) {
+        // Alle Übungen ohne Filter: dieselbe Liste wie bei der Suche, nur ohne Auswahl und in alter Reihenfolge
+        fill(list.length === EXERCISES.length ? 'all' : 'filter', list);
+        [...grid.children].forEach((c) => { c.hidden = false; c.style.order = ''; });
+        info.textContent = m ? `${list.length} Übungen für ${m}${list.length ? ', Hauptmuskel zuerst' : ''}.`
+          : filter === 'fav' && !list.length ? 'Noch keine Favoriten. Tipp bei einer Übung auf ♡, dann kommt sie in deinen Workouts etwas öfter dran.' : '';
+        info.hidden = !info.textContent;
+        return;
+      }
+      fill('all', EXERCISES);
+      let n = 0;
+      EXERCISES.forEach((e, i) => {
+        const r = nameMatch(e.name, q), c = grid.children[i];
+        c.hidden = r < 0;
+        c.style.order = r * 1000 + i; // Treffer am Namensanfang zuerst
+        if (r >= 0) n++;
+      });
+      info.hidden = false;
+      info.textContent = n === 1 ? '1 Übung gefunden' : n ? `${n} Übungen gefunden` : 'Keine Übung mit diesem Namen. Leer das Feld mit ✕, dann kannst du nach Muskeln filtern.';
+    };
+    inp.value = LIB.q;
+    inp.addEventListener('input', () => { LIB.q = inp.value; show(); });
+    inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') inp.blur(); }); // Tastatur schließen
+    show();
   },
 
   profile(fresh = false) {
@@ -1516,7 +1626,7 @@ function showExercise(id) {
       <div class="chips"><span class="tag acc">${EQUIP_LABEL[e.equip]}</span>${e.needs === 'box' ? '<span class="tag acc">Kiste als Bank</span>' : ''}${e.gear ? `<span class="tag">${e.gear}</span>` : ''}${e.loud ? '<span class="tag">mit Sprüngen</span>' : ''}<span class="tag">${lvl}</span>${e.phases.map((p) => `<span class="tag">${PHASE_LABEL[p]}</span>`).join('')}</div>
       <p class="muted">${e.muscles.join(' · ')}${e.sides ? ' · beide Seiten' : ''}</p>
       ${e.griff ? `<div class="note"><b>Griff:</b> ${e.griff}</div>` : ''}
-      <div class="card"><h3 style="margin-bottom:10px">So geht’s</h3><ul class="tips">${e.tips.map((t) => `<li>${t}</li>`).join('')}</ul></div>
+      <div class="card"><h3 style="margin-bottom:10px">So geht’s</h3><ul class="tips">${e.tips.map((t) => `<li>${t}</li>`).join('')}${e.sides ? `<li>${e.phases.includes('main') ? 'Die Seite wechselt von Satz zu Satz. Kommt die Übung nur einmal vor, hast du zur Hälfte 5 s Zeit zum Wechseln.' : 'Zur Hälfte hast du 5 s Zeit zum Seitenwechsel.'}</li>` : ''}</ul></div>
       ${link(e.easier, 'Leichter')}${link(e.harder, 'Schwerer')}
     </div>`,
   { close: () => { closeModal(); if (document.querySelector('#tabbar .on')?.dataset.tab === 'library') TABS.library(LIB.f, true); }, go: (v) => showExercise(v), fav: () => { toggleFav(id); showExercise(id); } });

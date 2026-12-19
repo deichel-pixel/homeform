@@ -675,8 +675,42 @@ export function stepLabel(w, st) {
   return `Block ${st.block + 1} · Satz ${st.set + 1} von ${S}`;
 }
 
+// ---------- Seitenwechsel ----------
+// Übungen mit zwei Seiten (sides): gerade Anzahl im Hauptteil → Satz für Satz im Wechsel, je volle Zeit eine Seite.
+// Ungerade Anzahl → beim letzten Mal beide Seiten mit 5 s Wechselpause. Aufwärmen und Dehnen (je 1×) → immer beide.
+//   step.side: 'R' | 'L' | 'RL' (erst rechts, dann links; secs enthält dann die Wechselpause step.sw)
+export const SIDE_SWITCH = 5;
+// from: ab diesem Schritt neu verteilen; was davor schon trainiert wurde, zählt mit (Tausch mitten im Workout)
+function assignSides(steps, from = 0) {
+  const both = (k) => { steps[k] = { ...steps[k], side: 'RL', sw: SIDE_SWITCH, secs: steps[k].secs + SIDE_SWITCH }; };
+  const todo = new Map(), bal = new Map(); // Übung → offene Schritte bzw. Vorsprung rechts gegenüber links
+  steps.forEach((s, k) => {
+    if (s.kind !== 'work' || !byId(s.id).sides) return;
+    if (k < from) { if (s.phase === 'main') bal.set(s.id, (bal.get(s.id) || 0) + (s.side === 'R' ? 1 : s.side === 'L' ? -1 : 0)); return; }
+    if (s.phase !== 'main') both(k);
+    else if (todo.has(s.id)) todo.get(s.id).push(k);
+    else todo.set(s.id, [k]);
+  });
+  for (const [id, ks] of todo) {
+    const b = bal.get(id) || 0;
+    let right = b <= 0;
+    ks.forEach((k, n) => {
+      if (n === ks.length - 1 && (ks.length + Math.abs(b)) % 2 === 1) { both(k); return; }
+      steps[k] = { ...steps[k], side: right ? 'R' : 'L' };
+      right = !right;
+    });
+  }
+  return steps;
+}
+
 // Ablauf für den Player
-export function timeline(w) {
+export const timeline = (w) => assignSides(rawTimeline(w));
+// Nach einem Tausch mitten im Workout: erledigte Schritte (und eine verlängerte Pause) bleiben, der Rest wird neu verteilt
+export function retimeline(w, old, i) {
+  const steps = rawTimeline(w).map((s, k) => (k < i ? old[k] : k === i && s.kind === 'rest' ? { ...s, secs: old[k].secs } : s));
+  return assignSides(steps, i);
+}
+function rawTimeline(w) {
   const steps = [];
   w.warmup.forEach((x) => steps.push({ kind: 'work', phase: 'warmup', id: x.id, secs: x.secs }));
   steps.push({ kind: 'rest', phase: 'main', secs: 15, next: w.main[w.blocks[0].idx[0]], label: 'Gleich geht’s los', intro: true });

@@ -230,7 +230,7 @@ export const EXERCISES2 = [
   {
     id: 'dbLunge', name: 'Ausfallschritt mit Hanteln', equip: 'db', level: 2,
     muscles: ['Beine', 'Po'], phases: ['main'], stress: ['knee'], db: true, grip: 'x', griff: 'Hanteln seitlich, Handflächen zeigen zum Körper', sides: true, easier: 'splitSquat',
-    tips: ['Hanteln seitlich halten', 'Großer Schritt nach vorn', 'Hinteres Knie fast bis zum Boden', 'Kräftig zurückdrücken, nach der Hälfte Seite wechseln'],
+    tips: ['Hanteln seitlich halten', 'Großer Schritt nach vorn', 'Hinteres Knie fast bis zum Boden', 'Kräftig zurückdrücken'],
     view: 'side', cycle: 2800,
     keys: [
       { t: 0, pose: ST({ aL: { h: [2, 87] }, aR: { h: [5, 87] } }) },
@@ -261,7 +261,7 @@ export const EXERCISES2 = [
   {
     id: 'reverseLunge', name: 'Ausfallschritt rückwärts', equip: 'none', level: 1,
     muscles: ['Beine', 'Po'], phases: ['main'], stress: ['knee'], sides: true,
-    tips: ['Großer Schritt nach hinten', 'Vorderes Knie bleibt über dem Fuß', 'Hinteres Knie Richtung Boden', 'Nach der Hälfte Seite wechseln'],
+    tips: ['Großer Schritt nach hinten', 'Vorderes Knie bleibt über dem Fuß', 'Hinteres Knie Richtung Boden'],
     view: 'side', cycle: 2800,
     keys: [
       { t: 0, pose: ST() },
@@ -273,7 +273,7 @@ export const EXERCISES2 = [
   {
     id: 'sideLunge', name: 'Seitlicher Ausfallschritt', equip: 'none', level: 2,
     muscles: ['Innenschenkel', 'Beine', 'Po'], phases: ['main'], stress: ['knee'], sides: true,
-    tips: ['Weiter Stand, Zehen zeigen nach vorn', 'Ein Bein beugen, das andere bleibt ganz gestreckt, beide Fersen am Boden', 'Po nach hinten, Brust aufrecht, Knie über dem großen Zeh', 'Nach der Hälfte Seite wechseln'],
+    tips: ['Weiter Stand, Zehen zeigen nach vorn', 'Ein Bein beugen, das andere bleibt ganz gestreckt, beide Fersen am Boden', 'Po nach hinten, Brust aufrecht, Knie über dem großen Zeh'],
     view: 'side', cycle: 3000, yaw: 70,
     // Hüfte schiebt seitlich (hz) und nach hinten über das gebeugte Bein, das andere Bein ist durchgestreckt
     keys: [
@@ -302,7 +302,7 @@ export const EXERCISES2 = [
   {
     id: 'stepUp', name: 'Step-up', equip: 'none', level: 1,
     muscles: ['Beine', 'Po'], phases: ['main'], stress: ['knee'], sides: true,
-    tips: ['Stabile Stufe oder Kiste', 'Ganzer Fuß auf die Stufe', 'Über das vordere Bein hochdrücken', 'Nach der Hälfte Bein wechseln'],
+    tips: ['Stabile Stufe oder Kiste', 'Ganzer Fuß auf die Stufe', 'Über das vordere Bein hochdrücken'],
     view: 'side', cycle: 3200, box: { y0: -8, h: 230 }, props: [{ u0: 18, u1: 62, v0: 0, v1: 40 }],
     // rechter Fuß auf die Stufe → über das rechte Bein hoch, das linke Knie zieht gebeugt nach → oben stehen
     // → linker Fuß zurück auf den Boden (Knie gebeugt) → rechter Fuß folgt
@@ -319,7 +319,7 @@ export const EXERCISES2 = [
   {
     id: 'bulgarianSplitSquat', name: 'Bulgarische Kniebeuge', equip: 'none', level: 3,
     muscles: ['Beine', 'Po'], phases: ['main'], stress: ['knee'], sides: true, easier: 'splitSquat',
-    tips: ['Hinterer Fuß auf Stuhl oder Sofa', 'Vorderer Fuß weit genug vorn', 'Senkrecht nach unten gehen', 'Nach der Hälfte Seite wechseln'],
+    tips: ['Hinterer Fuß auf Stuhl oder Sofa', 'Vorderer Fuß weit genug vorn', 'Senkrecht nach unten gehen'],
     view: 'side', cycle: 2800, box: { x0: -105 }, props: [{ u0: -95, u1: -58, v0: 0, v1: 45 }],
     keys: two(
       { hip: [2, 80], torso: 4, aL: { h: [8, 80] }, aR: { h: [11, 80] }, lR: { f: [40, 7] }, lL: { f: [-62, 50], ft: 175 } },
@@ -336,7 +336,7 @@ export const EXERCISES2 = [
   {
     id: 'fireHydrant', name: 'Fire Hydrant', equip: 'none', level: 1,
     muscles: ['seitlicher Po', 'Hüfte'], phases: ['main', 'warmup'], stress: ['wrist'], sides: true,
-    tips: ['Vierfüßlerstand', 'Knie gebeugt seitlich anheben', 'Oberkörper bleibt ruhig', 'Nach der Hälfte Seite wechseln'],
+    tips: ['Vierfüßlerstand', 'Knie gebeugt seitlich anheben', 'Oberkörper bleibt ruhig'],
     view: 'side', cycle: 2400, box: { x0: -115 }, yaw: 140,
     // Knie-Zielpunkt in beiden Keyframes: unten unter der Hüfte am Boden, oben seitlich auf Hüfthöhe
     keys: two(QUAD({ lR: { f: [-53, 7], ft: 180, k: [-10, 7], kz: 10 } }), QUAD({ lR: { f: [-40, 46], ft: 180, z: 42, k: [-10, 40], kz: 44 } })),
@@ -534,7 +534,7 @@ export const EXERCISES2 = [
   {
     id: 'tricepStretch', name: 'Trizeps-Dehnung', equip: 'none', level: 1,
     muscles: ['Trizeps', 'Schultern'], phases: ['cooldown'], stress: ['shoulder'], sides: true, hold: true, hot: ['ua.R', 'shd.R'],
-    tips: ['Einen Arm nach oben, Ellbogen beugen, Hand zwischen die Schulterblätter', 'Ellbogen zeigt zur Decke', 'Andere Hand zieht sanft am Ellbogen nach hinten', 'Kopf bleibt aufrecht, nach der Hälfte Seite wechseln'],
+    tips: ['Einen Arm nach oben, Ellbogen beugen, Hand zwischen die Schulterblätter', 'Ellbogen zeigt zur Decke', 'Andere Hand zieht sanft am Ellbogen nach hinten', 'Kopf bleibt aufrecht'],
     view: 'side', cycle: 7000, yaw: 75, box: { y0: -4 },
     keys: [
       { t: 0, pose: ST({ aR: { h: [6, 91], k: [3, 117], kz: 20 }, aL: { h: [2, 91], kp: [10, 100], kpz: -40 } }) },
@@ -545,7 +545,7 @@ export const EXERCISES2 = [
   {
     id: 'hipFlexorStretch', name: 'Hüftbeuger-Dehnung', equip: 'none', level: 1,
     muscles: ['Hüftbeuger', 'vordere Oberschenkel'], phases: ['cooldown'], stress: ['knee'], sides: true, hold: true,
-    tips: ['Kniestand, ein Fuß vorn aufgestellt', 'Hüfte langsam nach vorn schieben', 'Oberkörper aufrecht, Po anspannen', 'Nach der Hälfte Seite wechseln'],
+    tips: ['Kniestand, ein Fuß vorn aufgestellt', 'Hüfte langsam nach vorn schieben', 'Oberkörper aufrecht, Po anspannen'],
     view: 'side', cycle: 7000, hot: ['th.L'],
     keys: [
       { t: 0, pose: { hip: [-4, 46], torso: 2, aL: { h: [32, 54] }, aR: { h: [34, 54] }, lR: { f: [40, 7] }, lL: { f: [-55, 7], ft: 180 } } },
@@ -556,7 +556,7 @@ export const EXERCISES2 = [
   {
     id: 'shoulderStretch', name: 'Schulter-Dehnung', equip: 'none', level: 1,
     muscles: ['hintere Schultern'], phases: ['cooldown'], stress: [], sides: true, hold: true, hot: ['shd.R', 'ua.R'],
-    tips: ['Einen Arm gestreckt auf Schulterhöhe quer vor die Brust führen', 'Andere Hand drückt am Ellbogen den Arm zur Brust', 'Schulter bleibt unten', 'Nach der Hälfte Seite wechseln'],
+    tips: ['Einen Arm gestreckt auf Schulterhöhe quer vor die Brust führen', 'Andere Hand drückt am Ellbogen den Arm zur Brust', 'Schulter bleibt unten'],
     view: 'side', cycle: 7000, yaw: 55,
     keys: [
       { t: 0, pose: ST({ aR: { h: [6, 91], kp: [20, 120], kpz: 30 }, aL: { h: [2, 91], kp: [20, 110], kpz: -40 } }) },
@@ -578,7 +578,7 @@ export const EXERCISES2 = [
   {
     id: 'lyingTwist', name: 'Liegende Drehung', equip: 'none', level: 1,
     muscles: ['unterer Rücken', 'Hüfte'], phases: ['cooldown'], stress: ['back'], sides: true, hold: true,
-    tips: ['Rückenlage, Arme seitlich ausbreiten', 'Angewinkelte Knie zu einer Seite sinken lassen', 'Schultern bleiben am Boden', 'Nach der Hälfte Seite wechseln'],
+    tips: ['Rückenlage, Arme seitlich ausbreiten', 'Angewinkelte Knie zu einer Seite sinken lassen', 'Schultern bleiben am Boden'],
     view: 'side', cycle: 7000, box: { x0: -100 }, yaw: 60,
     keys: [
       { t: 0, pose: SUP({ aL: { h: [-55, 6], z: -74 }, aR: { h: [-55, 6], z: 74 }, lL: { f: [24, 8], z: -10, kp: [26, 70], kpz: -12 }, lR: { f: [26, 8], z: 10, kp: [26, 70], kpz: 12 } }) },

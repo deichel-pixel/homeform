@@ -167,6 +167,13 @@ export function computePose(p, view) {
   return out;
 }
 
+// Ganze Figur an der Körpermitte spiegeln (andere Seite): Z = Körperseite wechselt das Vorzeichen
+function flipPose(P) {
+  const f = (q) => [q[0], q[1], -q[2]], o = {};
+  for (const k in P) o[k] = Array.isArray(P[k]) ? f(P[k]) : Object.fromEntries(Object.entries(P[k]).map(([n, q]) => [n, f(q)]));
+  return o;
+}
+
 // ---- Interpolation ----
 function lerpVal(a, b, t) {
   if (a === undefined) return b;
@@ -278,6 +285,8 @@ export class Figure {
     // top: Übung startet in der Draufsicht (Bauchlage, Arme bewegen sich flach über dem Boden)
     this.top = !!ex.top && opts.yaw === undefined && canTop(ex);
     if (this.top) this.yaw = 0;
+    this.mir = false;
+    if (opts.mirror) this.setMirror(true);
     this.spinning = false;
     this.paused = false;
     this.t0 = performance.now();
@@ -338,6 +347,14 @@ export class Figure {
   setYaw(y, keepTop = false) { this.yaw = ((y % 360) + 360) % 360; this.spinning = false; if (!keepTop) this.top = false; }
   setTop(on) { this.top = !!on && canTop(this.ex); if (this.top) { this.yaw = 0; this.spinning = false; } }
   setSpin(on) { this.spinning = on; }
+  // Andere Körperseite zeigen. Der Blickwinkel wird mitgespiegelt, damit die arbeitende Seite vorn bleibt.
+  setMirror(on) {
+    if (!!on === this.mir) return;
+    this.mir = !!on;
+    if (!this.top) this.yaw = (540 - this.yaw) % 360;
+    this.lastView = null;
+  }
+  pose(u) { const P = computePose(samplePose(this.ex, u), this.ex.view); return this.mir ? flipPose(P) : P; }
   setPaused(p) {
     if (p === this.paused) return;
     if (p) this.pauseAt = performance.now();
@@ -352,7 +369,7 @@ export class Figure {
     const viewChanged = viewKey !== this.lastView;
     if (this.paused && !viewChanged) return;
     const t = this.paused ? this.pauseAt : now;
-    const ex = this.ex;
+    const ex = this.ex, mz = this.mir ? -1 : 1;
     const c = Math.cos(this.yaw * D2R), s = Math.sin(this.yaw * D2R);
     const ph = this.top ? PITCH * D2R : 0, cp = Math.cos(ph), sp = Math.sin(ph);
     const pr = (q) => { const d = q[0] * s + q[2] * c; return [q[0] * c - q[2] * s, q[1] * cp - d * sp]; };
@@ -363,7 +380,7 @@ export class Figure {
         // Bildausschnitt aus der ganzen Bewegung bestimmen, Seitenverhältnis wie sonst
         let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
         for (let k = 0; k < 12; k++) {
-          const Q = computePose(samplePose(ex, k / 12), ex.view);
+          const Q = this.pose(k / 12);
           for (const q of [Q.hip, Q.sh, Q.head, ...['L', 'R'].flatMap((z) => Object.values(Q[z]))]) {
             const v = pr(q);
             x0 = Math.min(x0, v[0]); x1 = Math.max(x1, v[0]); y0 = Math.min(y0, v[1]); y1 = Math.max(y1, v[1]);
@@ -377,7 +394,7 @@ export class Figure {
       } else {
         // Bildausschnitt mitdrehen: Mittelpunkt der Schreibebene projizieren
         const cu = b.x0 + b.w / 2;
-        const cx = ex.view === 'front' ? -cu * s : cu * c;
+        const cx = ex.view === 'front' ? -cu * mz * s : cu * c;
         const x0 = cx - b.w / 2;
         this.svg.setAttribute('viewBox', `${x0.toFixed(1)} ${-(b.y0 + b.h)} ${b.w} ${b.h}`);
         if (this.floor) { this.floor.setAttribute('x1', x0 - 20); this.floor.setAttribute('x2', x0 + b.w + 20); this.floor.setAttribute('y1', -1.5); this.floor.setAttribute('y2', -1.5); }
@@ -393,13 +410,13 @@ export class Figure {
       for (const pr2 of this.props) {
         const b2 = pr2.b, pts = [];
         for (const u of [b2.u0, b2.u1]) for (const v of [b2.v0, b2.v1]) for (const w of [b2.w0 ?? -28, b2.w1 ?? 28])
-          pts.push(pr(ex.view === 'front' ? [w, v, u] : [u, v, w]));
+          pts.push(pr(ex.view === 'front' ? [w, v, u * mz] : [u, v, w * mz]));
         pr2.e.setAttribute('d', path(...hull(pts)) + 'Z');
       }
       this.lastView = viewKey;
     }
     const u = ((t - this.t0) / ex.cycle) % 1;
-    const P = computePose(samplePose(ex, u), ex.view);
+    const P = this.pose(u);
     const avg = (pts) => pts.reduce((a, q) => a + dp(q), 0) / pts.length;
     const torsoPts = [P.L.sh, P.R.sh, P.R.waist, P.R.hip, P.L.hip, P.L.waist];
     const torsoD = avg(torsoPts);
@@ -420,10 +437,10 @@ export class Figure {
           case 'delt': pts = [q.sh]; depth = L.arm + 0.1; farD = L.arm; break;
           case 'hand': pts = [q.hand]; break;
           case 'band': {
-            const sg = it.side === 'L' ? -1 : 1;
+            const sg = (it.side === 'L' ? -1 : 1) * mz;
             if (ex.band === 'hands') pts = [P.L.hand, P.R.hand];
             else {
-              const an = ex.band === 'feet' ? q.ankle : (ex.view === 'front' ? [0, ex.band[1], ex.band[0] + sg * 8] : [ex.band[0], ex.band[1], sg * 8]);
+              const an = ex.band === 'feet' ? q.ankle : (ex.view === 'front' ? [0, ex.band[1], ex.band[0] * mz + sg * 8] : [ex.band[0], ex.band[1], sg * 8]);
               pts = [an, q.hand];
             }
             break;

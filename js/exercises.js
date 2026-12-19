@@ -128,7 +128,7 @@ export const EXERCISES = [
   {
     id: 'splitSquat', name: 'Ausfallschritt (stationär)', equip: 'none', level: 1,
     muscles: ['Beine', 'Po'], phases: ['main'], stress: ['knee'], sides: true,
-    tips: ['Großer Schritt, beide Füße bleiben stehen', 'Hinteres Knie Richtung Boden', 'Oberkörper aufrecht', 'Nach der Hälfte Seite wechseln'],
+    tips: ['Großer Schritt, beide Füße bleiben stehen', 'Hinteres Knie Richtung Boden', 'Oberkörper aufrecht'],
     view: 'side', cycle: 2600,
     keys: [
       { t: 0, pose: { hip: [1, 81], torso: 2, aL: { h: [9, 87] }, aR: { h: [11, 87] }, lR: { f: [45, 7] }, lL: { f: [-42, 14], ft: -40 } } },
@@ -198,7 +198,7 @@ export const EXERCISES = [
   {
     id: 'quadStretch', name: 'Oberschenkel-Dehnung', equip: 'none', level: 1,
     muscles: ['vordere Oberschenkel'], phases: ['cooldown'], stress: ['knee'], sides: true, hold: true,
-    tips: ['Ferse Richtung Po ziehen', 'Knie zeigen nach unten', 'Becken leicht nach vorn schieben', 'Nach der Hälfte Seite wechseln'],
+    tips: ['Ferse Richtung Po ziehen', 'Knie zeigen nach unten', 'Becken leicht nach vorn schieben'],
     view: 'side', cycle: 7000, hot: ['th.R'],
     keys: [
       { t: 0, pose: stand({ lR: { f: [3, 7], fr: 90 } }) },
@@ -274,7 +274,7 @@ export const EXERCISES = [
   {
     id: 'sidePlank', name: 'Seitstütz', equip: 'none', level: 2,
     muscles: ['seitlicher Bauch', 'Schultern'], phases: ['main'], stress: ['shoulder'], sides: true, hold: true,
-    tips: ['Ellbogen unter der Schulter', 'Körper bildet eine gerade Linie', 'Hüfte hoch halten', 'Nach der Hälfte Seite wechseln'],
+    tips: ['Ellbogen unter der Schulter', 'Körper bildet eine gerade Linie', 'Hüfte hoch halten'],
     view: 'front', cycle: 3200, yaw: 90,
     keys: [
       { t: 0, pose: { hip: [-5, 38], torso: 75, aR: { h: [77, 4] }, aL: { h: [40, 125] }, lR: { f: [-85, 8] }, lL: { f: [-84, 20] } } },
@@ -317,7 +317,11 @@ const CATS = {
 const LOUD = ['jumpingJack', 'highKnees', 'burpee', 'skaters', 'buttKicks', 'plankJacks', 'jumpSquat'];
 // Was man außer Hanteln, Stange und Band noch braucht (für die Materialkarte)
 const GEAR = { chairDip: 'Stuhl', tableRow: 'stabiler Tisch', wallSit: 'Wand', stepUp: 'Stufe oder Kiste', inclinePushup: 'Stuhl oder Sofa', declinePushup: 'Stuhl oder Sofa', bulgarianSplitSquat: 'Stuhl oder Sofa', tuckLSit: '2 Bücherstapel', towelRow: 'Handtuch', doorRow: 'stabiler Türrahmen' };
+// Bei Übungen mit zwei Seiten zeigt die Animation die rechte Seite, nur bei diesen die linke
+// (Seite = arbeitendes bzw. gedehntes Bein/Arm; Nacken: Seite, zu der der Kopf neigt)
+const SHOWS_LEFT = ['hipFlexorStretch', 'calfStretch', 'neckStretch'];
 for (const e of EXERCISES) {
+  if (e.sides) e.shows = SHOWS_LEFT.includes(e.id) ? 'L' : 'R';
   e.cats = CATS[e.id] || [];
   if (LOUD.includes(e.id)) e.loud = true;
   if (GEAR[e.id]) e.gear = GEAR[e.id];

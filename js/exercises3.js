@@ -66,7 +66,7 @@ export const EXERCISES3 = [
   {
     id: 'pistolSquat', name: 'Pistol Squat', equip: 'none', level: 3,
     muscles: ['Beine', 'Po', 'Core'], phases: ['main'], stress: ['knee'], sides: true, easier: 'bulgarianSplitSquat',
-    tips: ['Auf einem Bein stehen, das andere gestreckt nach vorn', 'Langsam so tief wie möglich setzen, Ferse bleibt am Boden', 'Arme nach vorn für das Gleichgewicht', 'Anfangs am Türrahmen festhalten, nach der Hälfte Seite wechseln'],
+    tips: ['Auf einem Bein stehen, das andere gestreckt nach vorn', 'Langsam so tief wie möglich setzen, Ferse bleibt am Boden', 'Arme nach vorn für das Gleichgewicht', 'Anfangs am Türrahmen festhalten'],
     view: 'side', cycle: 3600, yaw: 30,
     keys: [
       { t: 0, pose: ST({ torso: 2, aL: { h: [48, 128] }, aR: { h: [48, 128] }, lR: { f: [0, 7] }, lL: { f: [34, 18] } }) },
@@ -165,7 +165,7 @@ export const EXERCISES3 = [
   {
     id: 'dbWoodchop', name: 'Holzhacker mit Hantel', equip: 'db', level: 2,
     muscles: ['seitlicher Bauch', 'Core', 'Schultern'], phases: ['main'], stress: ['back'], sides: true, db: 'one', oneAxis: 'arm', griff: 'Eine Hantel mit beiden Händen an den Enden fassen',
-    tips: ['Hantel schräg über der rechten Schulter', 'Mit gestreckten Armen diagonal nach unten zum linken Knie ziehen, Oberkörper dreht mit', 'Knie leicht beugen, Rücken gerade', 'Kontrolliert zurück, nach der Hälfte Seite wechseln'],
+    tips: ['Hantel schräg über einer Schulter', 'Mit gestreckten Armen diagonal nach unten zum gegenüberliegenden Knie ziehen, Oberkörper dreht mit', 'Knie leicht beugen, Rücken gerade', 'Kontrolliert zurück'],
     view: 'side', cycle: 2600, yaw: 70, box: { y0: -4 },
     keys: two(
       { hip: [0, 93], torso: 0, tw: -35, join: true, aL: { h: [28.6, 183], z: 20 }, aR: { h: [28.6, 183], z: 20 }, ...WOOD_LEGS },

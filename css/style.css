@@ -224,19 +224,53 @@ section h3 .small { font-weight: 600; margin-left: 6px; }
 .pfig .anglebar { margin-top: 8px; gap: 4px; flex-wrap: nowrap; }
 .pfig .anglebar button { padding: 5px 9px; font-size: 12px; white-space: nowrap; }
 .player main, .player { padding-bottom: 10px; }
-.prow { display: flex; justify-content: center; margin-top: 10px; }
+.prow { position: relative; display: flex; justify-content: center; margin-top: 10px; }
+.prow .plus { position: absolute; right: 0; top: 50%; transform: translateY(-50%); }
 .timer.sm { width: 130px; height: 130px; }
 .timer.sm .num { font-size: 44px; }
 .controls { display: flex; justify-content: center; align-items: center; gap: 14px; margin-top: 12px; }
 .controls button { width: 56px; height: 56px; border-radius: 50%; border: 0; background: var(--surface-2); font-size: 20px; }
 .controls button.big { width: 72px; height: 72px; background: var(--accent); color: #141006; font-size: 26px; }
-#sidenote.flash { color: var(--accent); font-weight: 800; font-size: 18px; animation: pulse .5s ease-in-out 4 alternate; }
-@keyframes pulse { to { opacity: .35; } }
+/* Seite bei Übungen mit zwei Seiten, Wechselpause über der Figur */
+.sidetag { align-self: flex-start; display: inline-flex; align-items: center; gap: 8px; padding: 5px 14px; border-radius: 99px; background: var(--accent-soft); color: var(--accent); font-size: 17px; font-weight: 800; }
+.sidetag i { font-style: normal; }
+.is-rest .sidetag { background: rgba(62, 207, 142, .14); color: var(--good); }
+/* Alles auf einen Bildschirm: reicht der Platz nicht, wird die Figur kleiner statt dass man scrollen muss */
+main:has(> .player) { padding-bottom: calc(12px + var(--safe-b)); }
+.player { display: flex; flex-direction: column; max-height: calc(100dvh - env(safe-area-inset-top, 0px) - 28px - var(--safe-b)); }
+.player > * { flex: none; }
+.player > .pfig { position: relative; flex: 0 1 auto; min-height: 190px; display: flex; flex-direction: column; }
+.player > .pfig .figbox.lg { flex: 0 1 min(38vh, 320px); min-height: 0; height: auto; }
+.player > .pfig .anglebar { flex: none; }
+/* kleine Handys */
+@media (orientation: portrait) and (max-height: 720px) {
+  .player > .pfig { min-height: 150px; }
+  .player > .obhead { margin-bottom: 14px; }
+  .player > .stack { margin-top: 8px !important; }
+  .player > .stack > * + * { margin-top: 6px; }
+  .player .timer.sm { width: 104px; height: 104px; }
+  .player .timer.sm .num { font-size: 34px; }
+  .player .controls button { width: 50px; height: 50px; }
+  .player .controls button.big { width: 62px; height: 62px; }
+  .player .sidetag { font-size: 15px; padding: 3px 12px; }
+}
+.swb { position: absolute; inset: 0 0 40px; display: grid; place-content: center; justify-items: center; gap: 4px; border-radius: var(--radius); background: rgba(14, 15, 18, .74); pointer-events: none; text-align: center; }
+.swb[hidden] { display: none; }
+.swb b { font-size: 28px; font-weight: 850; animation: pulse .5s ease-in-out infinite alternate; }
+.swb span { font-size: 64px; line-height: 1; font-weight: 850; color: var(--accent); font-variant-numeric: tabular-nums; }
+@keyframes pulse { to { opacity: .55; } }
+/* Suche in der Übungsübersicht */
+.searchbox { position: relative; }
+.searchbox input { width: 100%; background: var(--surface); color: var(--text); border: 1px solid var(--line); border-radius: 12px; padding: 12px 46px 12px 14px; font: inherit; font-size: 16px; }
+.searchbox input::placeholder { color: var(--muted); }
+.searchbox input:focus { outline: none; border-color: var(--accent); }
+.searchbox button { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); width: 40px; height: 40px; border: 0; background: none; color: var(--muted); font-size: 16px; }
+.searchbox button[hidden], .excard[hidden] { display: none; }
 
 .excard { position: relative; }
 .favbtn { position: absolute; top: 6px; right: 8px; z-index: 2; font-size: 20px; line-height: 1; color: var(--muted); padding: 4px; }
 .favbtn.on, .favbig.on { color: #ff5a7a; }
-.favbig { font-size: 20px; }
+.favbig { font-size: 25px; line-height: 1; flex: none; }
 .chip.plus { padding: 8px 16px; font-weight: 700; }
 .tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
 .tiles > div { background: var(--surface-2); border-radius: 12px; padding: 10px 8px; text-align: center; }
@@ -269,19 +303,27 @@ svg.chart { width: 100%; height: auto; display: block; overflow: visible; }
   main { padding-top: calc(env(safe-area-inset-top, 0px) + 8px); padding-bottom: 12px; }
   .player {
     display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); column-gap: 20px;
-    grid-template-areas: "head head" "fig phase" "fig info" "fig timer" "fig ctrl";
-    grid-template-rows: auto auto auto 1fr auto; min-height: calc(100dvh - 24px);
+    grid-template-areas: "head head" "fig phase" "fig info" "fig timer" "fig extra" "fig ctrl";
+    grid-template-rows: auto auto auto 1fr auto auto; min-height: calc(100dvh - 24px); max-height: none;
   }
   .player > .obhead { grid-area: head; margin-bottom: 6px; }
   .player > .phase { grid-area: phase; margin: 4px 0 0; }
-  .player > .pfig { grid-area: fig; }
+  .player > .pfig { grid-area: fig; display: block; }
+  .player > .row { grid-area: extra; margin-top: 4px !important; }
+  .player > .stack > * + * { margin-top: 5px; }
+  .player .sidetag { font-size: 15px; padding: 3px 12px; }
   .player > .stack { grid-area: info; margin-top: 6px !important; }
   .player > .prow { grid-area: timer; align-items: center; margin-top: 4px; }
   .player > .controls { grid-area: ctrl; margin-top: 6px; gap: 10px; }
-  .pfig .figbox.lg { height: calc(100dvh - 120px); }
+  .player > .pfig .figbox.lg { height: calc(100dvh - 120px); }
   .player h2 { font-size: 20px; }
-  .timer.sm { width: min(120px, 28dvh); height: min(120px, 28dvh); }
-  .timer.sm .num { font-size: 38px; }
+  .timer.sm { width: min(120px, 26dvh); height: min(120px, 26dvh); }
+  .timer.sm .num { font-size: min(38px, 9.5dvh); }
+  /* beim Aufwärmen steht noch der Überspringen-Knopf darunter */
+  .player:has(> .row) .timer.sm { width: 72px; height: 72px; }
+  .player:has(> .row) .timer.sm .num { font-size: 26px; }
+  .player:has(> .row) .timer.sm small { display: none; }
+  .player > .row .chip { padding: 5px 12px; font-size: 14px; }
   .controls button { width: 48px; height: 48px; font-size: 18px; }
   .controls button.big { width: 60px; height: 60px; font-size: 22px; }
 }
@@ -322,4 +364,5 @@ select.sel { background: var(--surface); color: var(--text); border: 1px solid v
 input.range { width: 100%; accent-color: var(--accent); height: 28px; }
 .toast { position: fixed; left: 50%; bottom: 96px; transform: translate(-50%, 20px); background: var(--card, #222); color: var(--text, #fff); border: 1px solid rgba(255,255,255,.15); padding: 10px 16px; border-radius: 12px; font-size: 14px; opacity: 0; pointer-events: none; transition: opacity .2s, transform .2s; z-index: 50; max-width: 90vw; text-align: center; }
 .toast.show { opacity: 1; transform: translate(-50%, 0); }
+.toast.up { bottom: auto; top: calc(env(safe-area-inset-top, 0px) + 84px); } /* im Workout oben, damit der Timer frei bleibt */
 select.sel.wide { width: 100%; }
