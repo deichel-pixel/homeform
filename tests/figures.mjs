@@ -62,6 +62,19 @@ for(const ex of EXERCISES){
     if(last)assert.deepEqual(frames.hand1[0],last.hand1[0],ex.id+' wrist moved');
     if(k===0||k===50)assert.ok((frames.weight1[0][1]-60)*(k===0?-1:1)>3,ex.id+' curl direction');
   }
+  if(['dbCurl','frontRaise','dbRdl','zottmanCurl'].includes(ex.id)&&!k){
+    assert.ok(P.R.hand[2]-P.L.hand[2]>60,ex.id+' dumbbell clearance');
+  }
+  if(['bicycleCrunch','hipHinge','lungeTwist'].includes(ex.id)){
+    for(const q of [P.L,P.R])assert.ok(Math.hypot(...q.hand.map((v,i)=>v-P.head[i]))>12,ex.id+' hand inside head');
+  }
+  if(ex.id==='diamondPushup'){
+    for(const q of [P.L,P.R]){
+      const delta=q.elbow.map((v,i)=>v-P.sh[i]);
+      const front=frames.upper[3].reduce((sum,v,i)=>sum+v*delta[2-i],0);
+      assert.ok(Math.hypot(q.elbow[2]/20,front/12)>1,'elbow inside chest');
+    }
+  }
   last=frames;
   for(const [name,frame] of Object.entries(frames)){
    assert.ok(frame.flat().every(Number.isFinite),ex.id+' '+name);

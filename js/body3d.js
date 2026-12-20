@@ -336,7 +336,7 @@ function freeHand(p,ex,s,u,hand,elbow,previous) {
   }
   if(contact>0){
     // Stützpunkte bleiben stabil, auch wenn der Ellbogen wandert.
-    const forward=id==='sidePlank'?[s,0,0]:id==='diamondPushup'?unit([-.23*s,0,1]):Z;
+    const forward=id==='sidePlank'?[s,0,0]:id==='diamondPushup'?unit([-.09*s,0,1]):Z;
     const planted=cross(forward,negative(Y));
     const angle=Math.acos(max(-1,min(1,dot(dir,forward))));
     if(angle>.001 && angle<pi-.001){
@@ -351,10 +351,18 @@ function freeHand(p,ex,s,u,hand,elbow,previous) {
     dir=id==='claspedFold'?unit(sub(hand,at(p.upper,0,26,0))):unit(plus(up,mul(front,.55)));
     dir=unit(sub(dir,mul(axis,dot(dir,axis))));
     x=mul(cross(dir,axis),-s);
+  }else if(id==='chestStretch'){
+    dir=unit(sub(hand,at(p.upper,0,26,0)));
+    x=mul(cross(dir,p.upper[1]),-s);
+  }else if(id==='hipCircles'||id==='hipThrust'){
+    dir=unit(plus(mul(p.upper[2],-1),mul(p.upper[3],.38)));
+    x=mul(cross(dir,p.upper[1]),-s);
+  }else if(id==='butterfly'){
+    dir=unit([0,-.6,.8]);x=X;curl=.5;
   }else if(id==='torsoTwist'){
     dir=unit(plus(p.upper[3],mul(p.upper[2],.54)));
     x=mul(cross(dir,p.upper[1]),-s);
-  }else if(id==='crossKneeRaise'||id==='sideKneeElbow'){
+  }else if(['crossKneeRaise','sideKneeElbow','hipHinge','lungeTwist','bicycleCrunch'].includes(id)){
     dir=unit(plus(p.upper[2],mul(p.upper[3],-.25)));
     x=mul(cross(dir,p.upper[1]),-s);
   }else if(id==='armCircles'){
@@ -366,7 +374,13 @@ function freeHand(p,ex,s,u,hand,elbow,previous) {
     dir=s>0?rotate(f,cross(f,X),.60*held):unit(mix(f,[.8,-.52,-.25],held*.88));
     x=s>0?X:Z;
   }else if(id==='shoulderStretch'){
-    dir=s>0?f:unit(mix(f,[.12,1,-.4],held*.82));x=s>0?unit(cross(f,Z)):X;
+    const angle=.28+2.9*smooth(.3,1,held);
+    dir=s>0?f:[0,-cos(angle),sin(angle)];x=s>0?unit(cross(f,Z)):X;
+  }else if(id==='figureFour'||id==='happyBaby'){
+    dir=unit(mix(f,id==='figureFour'?[s*.2,-.95,.25]:[-s*.16,.79,.58],held));
+    x=X;
+  }else if(id==='seatedTwist'&&s>0){
+    dir=unit([.35,-.78,-.75]);x=X;
   }else if(id==='seatedTwist'&&s<0){
     x=unit(mix(X,Y,held));
   }else if(id==='tableRow'){
@@ -376,21 +390,14 @@ function freeHand(p,ex,s,u,hand,elbow,previous) {
   }else if(id==='doorRow'){
     dir=Z;x=mul(Y,-s);curl=1.25;
   }else if(id==='calfStretch'){
-    dir=unit(mix(dir,[-s*.28,-1,-.3],held));
+    dir=unit(mix(dir,[-s*.14,-.94,.34],held));
     x=mix(x,X,held);
     curl=.32*held;
   }else if(id==='quadStretch'&&s===1){
     dir=unit(mix(dir,[0,-.52,-1],held));
     x=mix(x,Y,held);
     curl=1.32*held;
-  }else if(id==='chestStretch'){
-    const join=held;
-    const along=unit(sub(hand,elbow));
-    const axis=frame(elbow,hand,X)[1];
-    const out=unit(cross(axis,along));
-    dir=unit(mix(dir,unit(plus(along,mul(X,-s*.38))),join));
-    x=unit(mix(x,mul(out,s),join));
-    curl=1.05*join;
+
   }
 
   const palm=frame(hand,plus(hand,dir),x);
@@ -400,7 +407,7 @@ function freeHand(p,ex,s,u,hand,elbow,previous) {
     p['thumb'+s]=palm;
     return;
   }
-  const bend=joinedHands.has(id)||id==='crossKneeRaise'||id==='sideKneeElbow'?0:relax*(.25+.22*swing)+curl;
+  const bend=id==='chestStretch'||joinedHands.has(id)||id==='crossKneeRaise'||id==='sideKneeElbow'?0:relax*(.25+.22*swing)+curl;
   for(let i=0;i<4;i++){
     const angle=bend*(.72+.21*i);
     const y=rotate(palm[2],palm[3],angle);
