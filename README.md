@@ -33,7 +33,7 @@ All data (profile, test results, workouts) stays **only on your device** in the 
 ## Tech
 
 - Plain HTML, CSS and JavaScript (ES modules), with no framework and no build step
-- Custom SVG figure engine with 3D poses, inverse kinematics and rotation
+- Canvas 3D figures with inverse kinematics, rotation, SVG equipment and a close-up grip view for dumbbell exercises
 - Service worker for offline use, hosted on GitHub Pages
 
 ## Disclaimer
