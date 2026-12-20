@@ -82,6 +82,7 @@ function digit(path,material){
  let x=X;
  for(let j=0;j<=end;j++){
  let [a,b,c,r]=point(j/4),v=unit(sub(point(min(end,j+.1)/4).slice(0,3),point(max(0,j-.1)/4).slice(0,3)));
+ if(abs(dot(x,v))>.999)x=abs(v[1])<.9?Y:Z;
  let z=unit(cross(x,v));x=cross(v,z);
  for(let k=0;k<n;k++){
  let angle=k*2*pi/n,N=plus(mul(x,sin(angle)),mul(z,cos(angle)));
@@ -90,10 +91,47 @@ function digit(path,material){
  }}
  return {verts,idx:new Uint16Array(idx),buf:new Float32Array(verts.length*6)}
 }
+const soleProfile=[[-7,.1,.1,3],[-5,3.6,3.6,3.7],[0,4.2,5.2,5.2],[7,4.5,3.8,3.8],[14,5,2.7,2.65],[19,4.6,2.25,2.25],[21,.1,.1,2]];
+
+// Beide Hände werden im selben lokalen Koordinatensystem wie die Hantel
+// gezeichnet. Dadurch halten Finger und Scheibe auch bei Drehungen Kontakt.
+function sharedWrist(id,s){
+ if(id==='dbWoodchop')return [-6,s*15,0];
+ if(id==='dbSwing')return [s*8.9,-4,0];
+ return [s*8.2,.25,id==='gobletSquat'?-2:0];
+}
+function sharedMesh(meshes,s,id){
+ const put=(part,path,material=5)=>meshes.push([part+s,digit(path,material)]);
+ const wrist=sharedWrist(id,s);
+ if(id==='dbWoodchop'){
+   put('hand',[[...wrist,2.4],[-4,s*14.5,0,2.5],[0,s*14,0,2.3],[3,s*13.4,0,1.6]]);
+   for(let i=0;i<4;i++){
+     const z=(i-1.5)*1.8;
+     put('finger'+i+'_',[[0,s*14,z*.7,1.1],[4,s*13.2,z,1],[6.9,s*11.8,z,.95],[7.3,s*9,z,.94],[7,s*7,z,.7],[6.9,s*6.6,z,.1]]);
+   }
+   put('thumb',[[-5,s*14,0,1.4],[-4,s*13.2,s*3,1.25],[-3,s*12.3,s*6.7,1.1],[-1,s*9,s*7.4,.95],[0,s*8,s*7.4,.12]],4);
+ }else if(id==='dbSwing'){
+   put('hand',[[...wrist,2.1],[s*5.2,-2.8,0,2.4],[s*3.7,0,0,2.15],[s*3.3,2,0,1.95],[s*3.1,3.9,0,1.1]]);
+   for(let i=0;i<4;i++){
+     const y=(i-1.5)*1.9;
+     put('finger'+i+'_',[[s*3.4,y,0,1],[s*2.35,y,s*1.75,1],[s*.7,y,s*2.27,.92],[-s*.95,y,s*2.18,.86],[-s*1.7,y,s*1.62,.65],[-s*1.95,y,s*1.51,.1]]);
+   }
+   put('thumb',[[s*3.8,-3.6,0,1.45],[s*3.35,-3.8,-s*2,1.25],[s*1.8,-3.6,-s*3.35,1],[s*.4,-2.8,-s*3.9,.85],[0,-2.4,-s*3.8,.12]],4);
+ }else{
+   put('hand',[[...wrist,2.25],[s*5.6,2.3,0,2.55],[s*5.6,4,0,2],[s*6.7,5.3,0,1.6]]);
+   for(let i=0;i<4;i++){
+     const z=(i-1.5)*1.86;
+     const r=Math.sqrt(7.5**2-z*z);
+     put('finger'+i+'_',[[s*5,3.5,z*.68,1.18],[s*(r-.5),5,z,1.02],[s*r,7.2,z,.94],[s*r,10.6,z,.93],[s*(r-.85),12.4,z,.9],[s*(r-2.2),12.8,z,.73],[s*(r-2.6),12.8,z,.08]]);
+   }
+   put('thumb',[[s*5.6,2,0,1.5],[s*4.3,3.6,-2.3,1.32],[s*2.8,4.85,-3.45,1.1],[s*1.5,5,-4.32,.81],[s*.95,5,-4.5,.1]],4);
+ }
+}
+
 const cache=new Map(), surfaces=new Map();
 function model(ex,small){
  const m=2,meshes=[];
- const key=[ex.db||false,!!ex.bar,!!ex.band,punches.has(ex.id),small].join('/');
+ const key=[ex.db==='one'?ex.id:ex.db||false,!!ex.bar,ex.band==='hands'?ex.id:!!ex.band,punches.has(ex.id),small].join('/');
  if(cache.has(key))return cache.get(key);
 
  const add=(name,rows,part=name,s=1)=>{
@@ -104,12 +142,13 @@ function model(ex,small){
  add('body',m? [[-9,.3,.3],[-6,11,7],[1,16,10],[9,16,10],[17,13,9],[26,14.3,10],[36,17.7,11],[43,19.5,11.3],[49,20,9.3],[53,17,7],[56,9,5.8],[58,.2,.2]]:[[-8,.1,.1],[-4,13,8],[6,15,10],[20,13,9],[45,19,10],[51,18,8],[55,9,5],[56,.1,.1]]);
  add('neck',[[49,.1,.1],[52,6,6],[59,5.1,5.6],[65,5,5],[67,.1,.1]]);
  add('head',m? [[-11,.1,.1,6],[-10,4,4,4.4],[-7,6.6,7.3,1.8],[-1,8.1,9.8],[5,8,9.6,-.6],[9,5.7,7,-.9],[11,.1,.1,-1]]:oval(8.7,10.7,9.3));
+ if(ex.band==='hands')add('strap',[[0,1.3,1.3],[1,1.3,1.3]]);
  for(let s of [-1,1]){
  let limb=(name,rows)=>add(name+s,rows,name,s);
  limb('glute',oval(m?8.55:8.25,10.4,6.6));
  limb('thigh',[[-7,.1,.1],[-4,7,7],[2,9.3,10.6],[10,9.5,10.9],[20,8.9,10],[30,7.6,8.1],[38,5.9,6.4],[44,5.5,5.8],[48,3.8,4],[49,.1,.1]]);
  limb('shin',[[-5,.1,.1],[-2,5,5],[3,5.6,6],[12,6.3,7,-1.2],[18,5.9,6.6,-1.5],[30,3.9,4.6,-.9],[40,3.1,3.7],[45,3,3],[47,.1,.1]]);
- limb('foot',[[-7,.1,.1,3],[-5,3.6,3.6,3.7],[0,4.2,5.2,5.2],[7,4.5,3.8,3.8],[14,5,2.7,2.65],[19,4.6,2.25,2.25],[21,.1,.1,2]]);
+ limb('foot',soleProfile);
  limb('arm',[[-6,.1,.1],[-4,5.8,5.7],[2,7.2,7.4],[8,6.2,6.5],[15,5.4,6],[20,5,5.6],[27,3.9,4.2],[30,3.8,3.8],[34,.1,.1]]);
  limb('fore',[[-4,.1,.1],[0,4,4],[7,4.7,4.8],[14,4,4.3],[25,2.7,2.6],[29,2.5,2.5],[31,.1,.1]]);
  const db=ex.db&&(ex.db!=='R'||s===1);
@@ -117,6 +156,9 @@ function model(ex,small){
  if(closed){
  if(db&&(ex.db!=='one'||s===1))limb('weight',[[-12,0,0],[-11.9,5.6,5.6],[-11,6.6,6.6],[-7,6.6,6.6],[-6,5.7,5.7],[-5.9,1.35,1.35],[-5.4,1.35,1.35],[5.4,1.35,1.35],[5.9,1.35,1.35],[6,5.7,5.7],[7,6.6,6.6],[11,6.6,6.6],[11.9,5.6,5.6],[12,0,0]]);
 
+ if(ex.db==='one'){
+   sharedMesh(meshes,s,ex.id);
+ }else{
  limb('hand',[[-1,1.8,1.6],[0,2.8,2.4],[2,3.65,2.15,-.65],[4,4.25,1.65,-1.55],[6.2,4.3,1.4,-2.05],[7.6,3.9,1.05,-2.15],[8.2,.1,.1,-2]]);
  for(let i=0;i<4;i++){
  let x=-s*(3.06-i*2.04),r=[1.01,1.04,.98,.89][i],d=[0,.18,0,-.44][i];
@@ -124,6 +166,7 @@ function model(ex,small){
  meshes.push(['finger'+i+'_'+s,digit(path.map(([y,z,w])=>[x,y,z,r*w]),5)])
  }
  meshes.push(['thumb'+s,digit([[1,1,.1,.55],[2.5,2,.38,1.68],[3.55,3.26,1,1.47],[3.8,4.3,2.47,1.27],[3.05,5.25,3.52,1.18],[1.72,5.95,3.95,1.12],[.8,6.3,3.98,.8],[.44,6.42,3.88,.08]].map(([x,y,z,r])=>[-s*x,y,z,r]),4)]);
+ }
  }else{
    limb('hand',[[-2,.1,.1],[0,2.7,2.3],[5,3.9,1.9],[8,3.9,1.3],[9,.1,.1]]);
    for(let i=0;i<4;i++){
@@ -219,12 +262,13 @@ function limb(a,b,axis,length){
  return f;
 }
 function gripAxis(ex,s,u,f){
+ if(ex.id==='floorFly'||ex.id==='benchFly')return frame([0,0,0],f,mul(Z,s))[1];
  const neutral=ex.grip==='x'||ex.grip==='xs'||ex.id==='dbSideBend'||ex.band;
  let x=frame([0,0,0],f,negative(X))[1];
  let z=cross(x,f);
  if(neutral){
   // Daumen folgt dem Unterarm, Handfläche zeigt zur Körpermitte.
-  if(ex.id==='lateralRaise'||ex.id==='reverseFly'||ex.id==='floorFly'||ex.id==='benchFly')
+  if(ex.id==='lateralRaise'||ex.id==='reverseFly')
     return frame([0,0,0],f,mul(Z,-s))[1];
   return mul(z,-s);
  }
@@ -236,10 +280,10 @@ function gripAxis(ex,s,u,f){
  return x;
 }
 
-const punches = new Set(['shadowBoxing', 'uppercuts', 'overheadPunch']);
+const punches = new Set(['shadowBoxing', 'uppercuts', 'overheadPunch', 'boxKnee']);
 const overhead = new Set(['jumpingJack','stepJacks','starJump','armCircles','sideReach','latStretch','neckStretch','shoulderStretch']);
 const horizontal = new Set(['armSwings','proneYTW','pronePulldown','reverseSnowAngel']);
-const onBench = new Set(['chairDip','inclinePushup','oneArmRowBench']);
+const onBench = new Set(['chairDip','inclinePushup','oneArmRowBench','tuckLSit']);
 const floorReach = new Set(['superman','birdDog','childPose','puppyPose','proneYTW','pronePulldown']);
 function smooth(lo,hi,value) {
   const t=clamp((value-lo)/(hi-lo));
@@ -256,7 +300,8 @@ function freeHand(p,ex,s,u,hand,elbow,previous) {
   const fist=punches.has(id);
   const bench=onBench.has(id)?ex.props[0].v1:0;
   const height=hand[1]-bench;
-  const contact=1-smooth(5,id==="burpee"?32:19,height);
+  const roll={forwardFold:65,inchworm:59,burpee:58}[id]||19;
+  const contact=1-smooth(5,roll,height);
   const reach=floorReach.has(id)||overhead.has(id)||id==='reachUp';
   const relax=(1-contact)*(reach?.25:1);
   // Die Schwerkraft senkt lockere Hände, die Finger folgen zeitversetzt.
@@ -266,7 +311,8 @@ function freeHand(p,ex,s,u,hand,elbow,previous) {
   const wide=overhead.has(id),flat=horizontal.has(id);
   let lateral=frame([0,0,0],dir,wide?Z:flat?Y:X);
   let x=wide?mul(lateral[3],-1):flat?lateral[3]:mul(lateral[3],s);
-  if(id==='armCircles') x=mul(lateral[1],-s);
+  if(id==='sideReach') x=rotate(x,lateral[1],-s*.55);
+  else if(id==='armCircles') x=mul(lateral[1],-s);
   else if(wide) x=rotate(x,lateral[1],-s*(1-smooth(-1,.25,dir[1]))*1.35);
   if(flat) x=rotate(x,lateral[1],id==='armSwings'?s*1.1:0);
   if(!wide&&!flat){
@@ -282,13 +328,46 @@ function freeHand(p,ex,s,u,hand,elbow,previous) {
     dir=unit(mix(dir,[0,-1,.1],held));
     x=mix(x,rotate(negative(X),Z,smooth(.45,.65,u)*pi),held);
   }
+  if(['forwardFold','inchworm','burpee'].includes(id)){
+    // Die Handfläche schon vor dem Aufsetzen nach unten drehen.
+    x=unit(mix(x,X,1-smooth(18,76,height)));
+  }
   if(contact>0){
     // Stützpunkte bleiben stabil, auch wenn der Ellbogen wandert.
     const forward=id==='sidePlank'?[s,0,0]:id==='diamondPushup'?unit([-.23*s,0,1]):Z;
     const planted=cross(forward,negative(Y));
-    dir=unit(mix(dir,forward,contact));
+    const angle=Math.acos(max(-1,min(1,dot(dir,forward))));
+    if(angle>.001 && angle<pi-.001){
+      dir=unit(plus(mul(dir,sin((1-contact)*angle)),mul(forward,sin(contact*angle))));
+    }else dir=unit(mix(dir,forward,contact));
     x=mix(x,planted,contact);
   }
+  let curl=0;
+  const held=smooth(0,.25,u)*(1-smooth(.8,1,u));
+  if(id==='tableRow'){
+    dir=unit([0,1,-.15*s]);
+    x=mul(Z,s);
+    curl=1.36;
+  }else if(id==='doorRow'){
+    dir=Z;x=mul(Y,-s);curl=1.25;
+  }else if(id==='calfStretch'){
+    dir=unit(mix(dir,[-s*.28,-1,-.3],held));
+    x=mix(x,X,held);
+    curl=.32*held;
+  }else if(id==='quadStretch'&&s===1){
+    dir=unit(mix(dir,[0,-.52,-1],held));
+    x=mix(x,Y,held);
+    curl=1.32*held;
+  }else if(id==='claspedFold'||id==='chestStretch'){
+    const join=id==='claspedFold'?1:held;
+    const along=unit(sub(hand,elbow));
+    const axis=frame(elbow,hand,X)[1];
+    const out=unit(cross(axis,along));
+    dir=unit(mix(dir,unit(plus(along,mul(X,-s*.38))),join));
+    x=unit(mix(x,mul(out,s),join));
+    curl=1.05*join;
+  }
+
   const palm=frame(hand,plus(hand,dir),x);
   p['hand'+s]=palm;
   if(fist){
@@ -296,7 +375,7 @@ function freeHand(p,ex,s,u,hand,elbow,previous) {
     p['thumb'+s]=palm;
     return;
   }
-  const bend=relax*(.25+.22*swing);
+  const bend=relax*(.25+.22*swing)+curl;
   for(let i=0;i<4;i++){
     const angle=bend*(.72+.21*i);
     const y=rotate(palm[2],palm[3],angle);
@@ -308,6 +387,33 @@ function freeHand(p,ex,s,u,hand,elbow,previous) {
   p['thumb'+s]=frame(thumb,tip,palm[1]);
 }
 
+// Den tiefsten Punkt der geformten Sohle bestimmen. Der Knöchel folgt
+// der Ferse, sobald die Zehen den Boden berühren.
+const grounded = new Set([
+ 'pushup','plank','mountainClimber','inclinePushup','diamondPushup','widePushup',
+ 'pikePushup','plankShoulderTaps','burpee','plankJacks','inchworm','archerPushup',
+ 'hinduPushup','bearCrawl','renegadeRow','pushupHold','negativePushup','legSwingSide',
+ 'lungeTwist','squatReach','reachUp','downDog','toeSquat','skipping','sidePlank','tableRow'
+]);
+function groundLift(foot,lock=false){
+ const [p,x,y,z]=foot;
+ let low=lock?Infinity:0;
+ for(const [h,w,d,f] of soleProfile){
+   const bottom=p[1]+h*y[1]+f*z[1]-Math.hypot(w*x[1],d*z[1]);
+   low=min(low,bottom);
+ }
+ return -low;
+}
+function sharedFrame(ex,center,sh){
+ const reach=unit(sub(center,sh));
+ if(ex.id==='dbWoodchop'){
+   const transverse=frame(sh,center,X)[1];
+   return frame(center,plus(center,transverse),reach);
+ }
+ const axis=ex.oneAxis==='arm'?reach:Y;
+ return frame(center,plus(center,axis),X);
+}
+
 export function rig(ex,P,u,previous=P){
  const hip=xyz(P.hip),sh=xyz(P.sh),head=xyz(P.head),waist=xyz(P.waist);
  const right=sub(xyz(P.R.sh),xyz(P.L.sh)),body=frame(hip,sh,right);
@@ -316,39 +422,59 @@ export function rig(ex,P,u,previous=P){
  neck[0]=at(neck,0,-52,0);
  let p={body,neck,head:[head,...neck.slice(1)],lower,upper};
  const center=between(xyz(P.L.hand),xyz(P.R.hand));
- const shared=ex.db==='one',axis=ex.oneAxis==='arm'?unit(sub(center,sh)):Y;
+ const shared=ex.db==='one';
+ if(ex.band==='hands'){
+   const a=xyz(P.L.hand),z=xyz(P.R.hand);
+   p.strap=limb(a,z,Y,1);
+ }
+ const grip=shared?sharedFrame(ex,center,sh):null;
  for(const s of [-1,1]){
   const q=P[s===1?'R':'L'];
   let h=xyz(q.hip),k=xyz(q.knee),a=xyz(q.ankle),toe=xyz(q.toe),shoulder=xyz(q.sh),elbow=xyz(q.elbow),hand=xyz(q.hand);
   p['ear'+s]=[at(p.head,s*7.8,-1,-.8),...neck.slice(1)];
   p['glute'+s]=[at(lower,s*7.35,1,-5.3),...lower.slice(1)];
+  if(ex.id==='dbSwing'||ex.id==='dbWoodchop'){
+    elbow=plus(elbow,mul(grip[ex.id==='dbSwing'?1:2],s*5));
+  }
   const side=negative(lower[1]);
   p['thigh'+s]=limb(h,k,side,44);
   p['shin'+s]=limb(k,a,side,43);
   const foot=frame(a,toe,negative(X));
   // Der Zielpunkt der Zehen liegt unterhalb des Knöchels.
   const forward=rotate(foot[2],foot[3],.22),sole=cross(foot[1],forward);
-  p['foot'+s]=[sub(a,mul(sole,7)),foot[1],forward,sole];
+  const soleFrame=[sub(a,mul(sole,7)),foot[1],forward,sole];
+  if(grounded.has(ex.id)){
+    const lift=groundLift(soleFrame,ex.id==='downDog');
+    soleFrame[0][1]+=lift;
+    p['shin'+s]=limb(k,plus(a,[0,lift,0]),side,43);
+  }
+  p['foot'+s]=soleFrame;
   let arm=limb(shoulder,elbow,negative(upper[1]),29);
   p['arm'+s]=arm;p['delt'+s]=[at(arm,-s,2.4,0),...arm.slice(1)];
   const db=ex.db&&(ex.db!=='R'||s===1);
-  if(db||ex.bar||ex.band){
+  if(shared){
+   if(s===1)p.weight1=grip;
+   const wrist=at(grip,...sharedWrist(ex.id,s));
+   p['fore'+s]=limb(elbow,wrist,negative(upper[1]),29.5);
+   p['hand'+s]=p['thumb'+s]=grip;
+   for(let i=0;i<4;i++)p['finger'+i+'_'+s]=grip;
+  }else if(db||ex.bar||ex.band){
    if(ex.bar)hand=[hand[0],ex.bar+3,6];
    let f=unit(sub(hand,elbow)),x=gripAxis(ex,s,u,f);
-   if(shared){
-    const along=ex.id==='dbWoodchop'?s*8:ex.id==='dbSwing'?s*2:5;
-    const spread=ex.id==='dbWoodchop'?0:5.7;
-    const transverse=frame([0,0,0],axis,X)[1];
-    hand=plus(plus(center,mul(axis,along)),mul(transverse,s*spread));
-    f=unit(sub(hand,elbow));
-    x=frame(elbow,hand,mul(axis,-s))[1];
+   let wrist=sub(hand,mul(f,6.65));
+   if(ex.id==='wristCurl'||ex.id==='reverseWristCurl'){
+    wrist=[s*15,60,54];
+    const flex=-(ex.id==='wristCurl' ? .69 : .52)*cos(u*2*pi);
+    f=[0,sin(flex),cos(flex)];
+    hand=plus(wrist,mul(f,6.65));
+    x=ex.id==='wristCurl'?negative(X):X;
    }
-   const wrist=sub(hand,mul(f,6.65)),grip=frame(wrist,hand,x);
+   const grip=frame(wrist,hand,x);
    p['fore'+s]=limb(elbow,wrist,negative(upper[1]),27);
    p['hand'+s]=p['thumb'+s]=grip;
    for(let i=0;i<4;i++)p['finger'+i+'_'+s]=grip;
-   if(db&&(!shared||s===1)){
-    p['weight'+s]=shared?frame(center,plus(center,axis),X):frame(hand,plus(hand,grip[1]),f);
+   if(db){
+    p['weight'+s]=frame(hand,plus(hand,grip[1]),f);
    }
   }else{
    const fore=limb(elbow,hand,negative(upper[1]),27);
@@ -396,7 +522,7 @@ export class Body3D {
   const frames=this.frames=rig(ex,P,u,previous);
   if(this.close){
    const center=frames.weight1[0];
-   this.scale=min(W,H)/35;
+   this.scale=min(W,H)/(ex.db==='one'?43:35);
    this.ox=W/2-dot(center,cam[0])*this.scale;
    this.oy=H/2+dot(center,cam[1])*this.scale;
   }
@@ -404,7 +530,7 @@ export class Body3D {
   for(const [name,mesh] of model(ex,this.small)){
    if(this.close&&!/^(weight|fore|hand|thumb|finger[0-3]_)(-?1)$/.test(name))continue;
    if(this.close&&name.endsWith('-1')&&ex.db!=='one')continue;
-   this.palette=this.colors[name.endsWith('-1')?0:1];
+   this.palette=name==='strap'?[ex.towel?[148,202,255]:[74,237,173]]:this.colors[name.endsWith('-1')?0:1];
    drawMesh(mesh,frames[name],this,2,cam);
   }
   ctx.putImageData(this.image,0,0);

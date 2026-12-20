@@ -230,10 +230,99 @@ const elbowPoles = {
   latStretch: [-.5, 0, 1],
   neckStretch: [.25, -.3, 1],
   shoulderStretch: [.2, -1, .45],
-  sideReach: [0, 0, 1],
+
 };
+// Anpassungen erfolgen auf der berechneten Pose, nie auf den gespeicherten Keyframes.
+function adjustContacts(ex,p,u) {
+  const id=ex.id;
+  const t=Math.min(1,u/.25,(1-u)/.2);
+  const hold=t*t*(3-2*t);
+  if(id==='calfStretch'){
+    // Den Oberkörper mit nach vorne nehmen, damit die Hände das Knie erreichen.
+    const delta=mul([31,-23,0],hold);
+    for(const key of ['sh','head','neck'])p[key]=add(p[key],delta);
+    p.waist=add(p.waist,mul(delta,.5));
+    for(const q of [p.L,p.R]){
+      q.sh=add(q.sh,delta);
+      q.waist=add(q.waist,mul(delta,.5));
+    }
+  }
+  for(const s of [-1,1]){
+    const q=s===1?p.R:p.L;
+    const target=(point,pole)=>{
+      q.hand=point;
+      q.elbow=ikPole(q.sh,point,add(q.sh,pole),SEG.ua,SEG.fa)[0];
+    };
+    const blend=(a,b,k)=>add(mul(a,1-k),mul(b,k));
+    switch(id){
+      case 'sideReach': {
+        // Seitlicher Bogen statt gerader Interpolation durch die Schulter.
+        const lift=Math.max(0,-s*Math.sin(2*Math.PI*u))**2;
+        const a=.1+3.46*lift;
+        const dir=[0,-Math.cos(a),s*Math.sin(a)];
+        q.elbow=add(q.sh,mul(dir,SEG.ua));
+        q.hand=add(q.elbow,mul(dir,SEG.fa));
+        break;
+      }
+      case 'sidePlank':
+        q.ankle=[0,s===1?7:21,-85];
+        q.toe=add(q.ankle,[17,-4,0]);
+        q.knee=blend(q.hip,q.ankle,.51);
+        q.elbow=s===1?[0,4,50]:q.elbow;
+        break;
+      case 'tableRow':
+        q.ankle=[-96,7,s*10];
+        q.toe=add(q.ankle,[-12,12,0]);
+        q.knee=blend(q.hip,q.ankle,.51);
+        target([31,72,s*30],[-24,-8,s*14]);
+        break;
+      case 'doorRow':
+        target([21,124+4*s,s*7],[-8,-18,s*18]);
+        break;
+      case 'quadStretch':
+        if(s===1)target(blend(q.hand,add(q.ankle,[6,3,6]),hold),[-12,-16,12]);
+        break;
+      case 'calfStretch':
+        target(blend(q.hand,add(p.R.knee,[6,9,5*s]),hold),[-5,-22,14*s]);
+        if(s===-1){
+          q.ankle=blend(q.ankle,[-34,7,-10],hold);
+          q.toe=add(q.ankle,[17,-4,0]);
+          q.knee=blend(q.knee,blend(q.hip,q.ankle,.5),hold);
+        }
+        break;
+      case 'crunch':
+        q.elbow[1]=Math.max(6,q.elbow[1]);
+        break;
+      case 'hinduPushup':
+        target(q.hand,[-20,0,s*21]);
+        q.elbow[1]=Math.max(6,q.elbow[1]);
+        q.knee[1]=Math.max(6,q.knee[1]);
+        break;
+      case 'puppyPose':
+        q.elbow[1]=Math.max(5.5,q.elbow[1]);
+        break;
+      case 'tuckLSit':
+        q.hand=[1,12.5,s*26];
+        q.elbow=blend(q.sh,q.hand,.52);
+        break;
+      case 'arnoldPress':
+        target([q.hand[0],q.hand[1],s*Math.max(15,Math.abs(q.hand[2]))],[12,-24,14*s]);
+        break;
+      case 'wristCurl':
+      case 'reverseWristCurl':
+        q.elbow=[29,60,s*15];
+        break;
+      case 'bandPullApart':
+      case 'towelRow':
+        q.hand[0]+=6;
+        break;
+    }
+  }
+}
+
 export function animatedPose(ex,u) {
   const pose=computePose(samplePose(ex,u),ex.view);
+  adjustContacts(ex,pose,u);
   const pole=elbowPoles[ex.id];
   if(!pole)return pose;
   for(const side of ['L','R']){
@@ -376,7 +465,7 @@ export class Figure {
     this.shadow = ex.noFloor ? null : el('ellipse', { class: 'fig-shadow', cy: -1 }, back);
     this.bar = ex.bar ? el('line', { class: 'fig-bar' }, back) : null;
     this.props = (ex.props || []).map((b) => ({ b, e: el('path', { class: 'fig-prop' }, back) }));
-    if(ex.band) for(const side of ex.band==='hands'?['L']:['L','R']){
+    if(ex.band && ex.band!=='hands') for(const side of ex.band==='hands'?['L']:['L','R']){
       this.bands.push({side,e:el('path',{class:'fig-band'+(ex.towel?' towel':'')},back)});
     }
     this.host.appendChild(svg);

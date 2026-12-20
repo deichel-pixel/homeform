@@ -31,6 +31,14 @@ for(const ex of EXERCISES){
     }
     if(['pushup','chairDip','inclinePushup'].includes(ex.id))assert.ok(palm[3][1]<-.99,ex.id+' support');
   }
+  if(ex.band==='hands')assert.ok(frames.strap,ex.id+' missing strap');
+  if(['arnoldPress','wristCurl','reverseWristCurl'].includes(ex.id)){
+    assert.ok(frames.weight1[0][0]-frames['weight-1'][0][0]>=29,ex.id+' weight spacing');
+  }
+  if(['wristCurl','reverseWristCurl'].includes(ex.id)){
+    if(last)assert.deepEqual(frames.hand1[0],last.hand1[0],ex.id+' wrist moved');
+    if(k===0||k===50)assert.ok((frames.weight1[0][1]-60)*(k===0?-1:1)>3,ex.id+' curl direction');
+  }
   last=frames;
   for(const [name,frame] of Object.entries(frames)){
    assert.ok(frame.flat().every(Number.isFinite),ex.id+' '+name);
