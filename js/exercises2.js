@@ -111,10 +111,10 @@ export const EXERCISES2 = [
     id: 'tableRow', name: 'Rudern unter dem Tisch', equip: 'none', level: 2,
     muscles: ['Rücken', 'Bizeps'], phases: ['main'], stress: [],
     tips: ['Nur an einem sehr stabilen Tisch', 'Unter den Tisch legen, Tischkante greifen', 'Brust zur Kante ziehen, Körper gerade', 'Langsam ablassen'],
-    view: 'side', cycle: 2600, box: { x0: -95 }, props: [{ u0: -2, u1: 95, v0: 74, v1: 80 }, { u0: 86, u1: 93, v0: 0, v1: 74 }],
+    view: 'side', cycle: 2600, box: { x0: -110 }, props: [{ u0: -95, u1: 2, v0: 74, v1: 80 }, { u0: -93, u1: -86, v0: 0, v1: 74 }],
     keys: two(
-      { hip: [-24.5, 34.1], torso: 108, head: -90, aL: { h: [30, 72], b: 1 }, aR: { h: [32, 72], b: 1 }, lL: { f: [-60, 6], k: [-64, 56], ft: 182 }, lR: { f: [-57, 6], k: [-61, 56], ft: 182 } },
-      { hip: [-23.9, 49.4], torso: 87.1, head: -90, aL: { h: [30, 72], b: 1 }, aR: { h: [32, 72], b: 1 }, lL: { f: [-60, 6], k: [-64, 56], ft: 182 }, lR: { f: [-57, 6], k: [-61, 56], ft: 182 } },
+      { hip: [11.5, 16], torso: -84, head: 8, lL: { f: [98, 7] }, lR: { f: [98, 7] } },
+      { hip: [15.3, 34], torso: -72, head: 6, lL: { f: [98, 7] }, lR: { f: [98, 7] } },
     ),
   },
   // ---------- Klimmzugstange ----------

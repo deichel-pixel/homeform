@@ -31,6 +31,29 @@ for(const ex of EXERCISES){
     }
     if(['pushup','chairDip','inclinePushup'].includes(ex.id))assert.ok(palm[3][1]<-.99,ex.id+' support');
   }
+  if(ex.band==='feet'){
+    for(const s of [-1,1]){
+      const [a,,d]=frames['strap'+s], [z,y,x]=P[s===1?'R':'L'].hand;
+      assert.ok(a.every((v,i)=>Math.abs(v+d[i]-[x,y,z][i])<1e-5),ex.id+' band attachment');
+    }
+  }
+  if(ex.id==='armCircles'){
+    const [x,y]=P.R.hand;
+    assert.ok(Math.abs(Math.hypot(x,y-P.sh[1])-20)<.2,'circular arm path');
+  }
+  if(ex.id==='tableRow')assert.ok(frames.upper[3][1]>.9,'row faces up');
+  if(ex.id==='burpee'&&k===78)assert.ok(P.R.hand[1]>P.head[1]+32,'jump reach');
+  if(ex.id==='stepTouchPull'&&last){
+    assert.ok([-1,1].some(s=>{
+      const a=frames['foot'+s][0],b=last['foot'+s][0];
+      return a.every((v,i)=>Math.abs(v-b[i])<1e-5);
+    }),'step without planted foot');
+  }
+  if(['sumoSquat','sideLunge','deepSquatHold','russianTwist','claspedFold'].includes(ex.id)){
+    const a=frames.hand1,b=frames['hand-1'];
+    assert.ok(Math.hypot(...a[0].map((v,i)=>v-b[0][i]))>4.5,ex.id+' palm gap');
+    assert.ok(a[2].every((v,i)=>Math.abs(v-b[2][i])<1e-5),ex.id+' parallel hands');
+  }
   if(ex.band==='hands')assert.ok(frames.strap,ex.id+' missing strap');
   if(['arnoldPress','wristCurl','reverseWristCurl'].includes(ex.id)){
     assert.ok(frames.weight1[0][0]-frames['weight-1'][0][0]>=29,ex.id+' weight spacing');

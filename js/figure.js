@@ -221,22 +221,25 @@ export function samplePose(ex, u) {
   return lerpVal(normPose(a.pose, ex.view), normPose(b.pose, ex.view), (EASE[ex.ease] || EASE.sine)(local));
 }
 
-// Stabile Ellbogenrichtung bei Handzielen nahe der Schulter.
 // Achsen: vorwärts, hoch, seitlich. Die Stützpunkte bleiben fest.
-const elbowPoles = {
-  plankShoulderTaps: [-1, -.25, .48],
-  burpee: [-1, -.2, .65],
-  tricepStretch: [1, .6, .75],
-  latStretch: [-.5, 0, 1],
-  neckStretch: [.25, -.3, 1],
-  shoulderStretch: [.2, -1, .45],
 
-};
 // Anpassungen erfolgen auf der berechneten Pose, nie auf den gespeicherten Keyframes.
 function adjustContacts(ex,p,u) {
   const id=ex.id;
   const t=Math.min(1,u/.25,(1-u)/.2);
   const hold=t*t*(3-2*t);
+  const phase=u*2*Math.PI, wave=Math.cos(phase);
+  const ease=v=>.5-.5*Math.cos(Math.PI*Math.max(0,Math.min(1,v)));
+  const U=norm(sub(p.sh,p.waist)),R=norm(sub(p.R.sh,p.L.sh)),F=norm(cross(U,R));
+  // Lokale Ziele folgen der Drehung von Schultergürtel und Kopf.
+  const local=(f,y,r)=>add(mul(F,f),add(mul(U,y),mul(R,r)));
+  const chest=(...v)=>add(p.sh,local(...v));
+  if(id==='stepTouchPull'){
+    const a=4*u,shift=ease(a-.5)-ease(a-2.5);
+    const delta=[0,88+2*wave*wave-p.hip[1],-20+40*shift-p.hip[2]];
+    for(const k of ['hip','waist','sh','neck','head'])p[k]=add(p[k],delta);
+    for(const q of [p.L,p.R])for(const k of ['hip','waist','sh','hand','elbow'])q[k]=add(q[k],delta);
+  }
   if(id==='calfStretch'){
     // Den Oberkörper mit nach vorne nehmen, damit die Hände das Knie erreichen.
     const delta=mul([31,-23,0],hold);
@@ -254,7 +257,132 @@ function adjustContacts(ex,p,u) {
       q.elbow=ikPole(q.sh,point,add(q.sh,pole),SEG.ua,SEG.fa)[0];
     };
     const blend=(a,b,k)=>add(mul(a,1-k),mul(b,k));
+    const reach=(point,pole)=>{
+      [q.elbow,q.hand]=ikPole(q.sh,point,add(q.sh,pole),SEG.ua,SEG.fa);
+    };
+    const straight=dir=>{
+      q.elbow=add(q.sh,mul(norm(dir),SEG.ua));
+      q.hand=add(q.elbow,mul(norm(dir),SEG.fa));
+    };
+    if(['sideReach','armSwings','dbSideBend','armCircles','neckStretch','bandPress'].includes(id)){
+      q.hip=add(p.hip,[0,0,s*9]);
+      q.ankle=[0,7,s*11];
+      q.knee=add(blend(q.hip,q.ankle,.51),[3,0,0]);
+      q.toe=add(q.ankle,[17,-4,0]);
+    }
     switch(id){
+      case 'armCircles':
+        straight([.38*Math.sin(phase),.38*wave,s]);
+        break;
+      case 'gobletSquat':
+        q.hand=chest(27,-11,s*8);
+        q.elbow=ikPole(q.sh,chest(25,-11,s*8),chest(14,-40,s*26),29,31)[0];
+        break;
+      case 'sumoSquat':
+      case 'sideLunge':
+      case 'deepSquatHold':
+      case 'russianTwist': {
+        const twist=id==='russianTwist';
+        reach(chest(twist?39:28,twist?-22:-14,s*2.35),local(5,-32,s*14));
+        break;
+      }
+      case 'claspedFold': {
+        const angle=.43+1.12*hold;
+        const dir=local(-Math.sin(angle),-Math.cos(angle),0);
+        const point=add(p.sh,add(mul(dir,53.5),mul(R,2.35*s)));
+        reach(point,local(-Math.cos(angle),Math.sin(angle),s*.9));
+        break;
+      }
+      case 'reverseCrunch': {
+        const shin=norm(sub(q.ankle,q.knee));
+        const angle=(67-13*wave)*D2R;
+        q.toe=add(q.ankle,mul([shin[0]*Math.cos(angle)-shin[1]*Math.sin(angle),shin[1]*Math.cos(angle)+shin[0]*Math.sin(angle),0],17));
+        break;
+      }
+      case 'plankShoulderTaps': {
+        const lift=Math.max(0,s*Math.sin(phase))**2;
+        const point=blend([40,3,s*21],chest(14,-4,-s*6),lift);
+        point[1]-=10*Math.sin(Math.PI*lift);
+        reach(point,local(12,-26,18*s));
+        break;
+      }
+      case 'burpee': {
+        const lift=ease((u-.6)/.18)-ease((u-.78)/.22);
+        if(u>=.6){
+          const angle=3.12*lift;
+          const start=norm(sub([s===1?41:38,4,20*s],[35.2,63.46,s*19]));
+          const dir=blend(start,[Math.sin(angle),-Math.cos(angle),s*.055],ease((u-.6)/.07));
+          straight(dir);
+        }else{
+          const down=add(q.sh,mul(norm([0,-1,s*.055]),56));
+          reach(blend(down,q.hand,ease(u/.12)),[-1,-.2,.65*s]);
+        }
+        break;
+      }
+      case 'skaters':
+      case 'skaterStep': {
+        const swing=(id==='skaters'?1:-1)*s*wave;
+        const front=Math.max(0,-swing),back=Math.max(0,swing);
+        reach(add(q.sh,[23+12*front-55*back,-39+25*front+8*back,s*(12-37*front+6*back)]),[-22,-24,s*21]);
+        break;
+      }
+      case 'torsoTwist':
+        reach(chest(29,-7,s*10),local(6,-32,s*14));
+        break;
+      case 'crossKneeRaise':
+      case 'sideKneeElbow': {
+        const side=id==='sideKneeElbow',pull=Math.max(0,s*(side?wave:Math.sin(phase)))**2;
+        reach(add(p.head,local(side?1:-6,side?-9:-5,s*13)),local(7+pull*(side?9:30),1-pull*36,s*(40-18*pull)));
+        break;
+      }
+      case 'neckStretch':
+        if(s<0){
+          const a=1.98*hold;
+          q.elbow=add(q.sh,[0,-29*Math.cos(a),-29*Math.sin(a)]);
+          const b=4.02*hold;
+          q.hand=add(q.elbow,[0,-27*Math.cos(b),-27*Math.sin(b)]);
+        }else straight([0,-1,.19]);
+        break;
+      case 'tricepStretch': {
+        if(s>0){
+          const a=3.19*hold,b=5.58*hold;
+          q.elbow=add(q.sh,mul(norm([Math.sin(a),-Math.cos(a),-.13*hold]),29));
+          q.hand=add(q.elbow,mul(norm([Math.sin(b),-Math.cos(b),-.36*hold]),27));
+        }else{
+          const a=hold*2.32;
+          reach(add(q.sh,[46*Math.sin(a)-28*hold**4,-51*Math.cos(a),25*hold**2]),[4,10,-32]);
+        }
+        break;
+      }
+      case 'shoulderStretch':
+        if(s>0){
+          const a=1.56*hold,b=.84*hold;
+          q.elbow=add(q.sh,mul([Math.sin(a)*Math.cos(b),-Math.cos(a),-Math.sin(a)*Math.sin(b)],29));
+          q.hand=add(q.elbow,mul([Math.sin(a)*Math.cos(1.48*hold),-Math.cos(a),-Math.sin(a)*Math.sin(1.48*hold)],27));
+        }else reach(add(q.sh,[6+21*hold+11*Math.sin(hold*Math.PI),-55+47*hold,15*hold]),[8,-25,-18]);
+        break;
+      case 'seatedTwist':
+        if(s<0){
+          const arc=Math.sin(hold*Math.PI);
+          reach([-12+50*hold,4+57*hold+12*arc,-22+9*hold-19*arc],[-20,-25,-14]);
+        }
+        break;
+      case 'stepTouchPull': {
+        // Erst den führenden Fuß versetzen, dann mit dem anderen nachsetzen.
+        const a=u*4,v=s>0?a:a-1;
+        const pull=(1-Math.cos(phase*2))/2;
+        reach(add(q.sh,[14+15*pull,53-56*pull,s*3]),[2,-18,s*15]);
+        const z=s>0? -10+40*(ease(v)-ease(v-3)): -30+40*(ease(v)-ease(v-1));
+        const lift=Math.sin(Math.PI*(a%1))**2*((a<1||a>=3)===(s>0)?1:0);
+        q.ankle=[0,7+7*lift,z];
+        q.toe=add(q.ankle,[17,-4-2*lift,0]);
+        q.knee=ikPole(q.hip,q.ankle,add(q.hip,[35,-35,0]),44,43)[0];
+        break;
+      }
+      case 'dbSideBend':
+        if(s>0)straight([0,-1,.22-.17*(1-wave)/2]);
+        else reach([-1,93,-27],[0,-25,-19]);
+        break;
       case 'sideReach': {
         // Seitlicher Bogen statt gerader Interpolation durch die Schulter.
         const lift=Math.max(0,-s*Math.sin(2*Math.PI*u))**2;
@@ -271,10 +399,10 @@ function adjustContacts(ex,p,u) {
         q.elbow=s===1?[0,4,50]:q.elbow;
         break;
       case 'tableRow':
-        q.ankle=[-96,7,s*10];
-        q.toe=add(q.ankle,[-12,12,0]);
+        q.ankle=[98,7,s*10];
+        q.toe=add(q.ankle,[4,16,0]);
         q.knee=blend(q.hip,q.ankle,.51);
-        target([31,72,s*30],[-24,-8,s*14]);
+        target([-34,72,s*30],[25,-8,s*14]);
         break;
       case 'doorRow':
         target([21,124+4*s,s*7],[-8,-18,s*18]);
@@ -321,20 +449,15 @@ function adjustContacts(ex,p,u) {
 }
 
 export function animatedPose(ex,u) {
-  const pose=computePose(samplePose(ex,u),ex.view);
+  const sample=samplePose(ex,u);
+  const pose=computePose(ex.id==='sideKneeElbow'?{...sample,cb:sample.torso}:sample,ex.view);
   adjustContacts(ex,pose,u);
-  const pole=elbowPoles[ex.id];
-  if(!pole)return pose;
-  for(const side of ['L','R']){
-    const q=pose[side],s=side==='L'?-1:1;
-    const target=[...q.hand];
-    // Den Arm beim Aufrichten vor dem Körper hochführen.
-    const d=len(sub(target,q.sh));
-    if(ex.id==='burpee'||ex.id==='latStretch'){
-      target[0]+=Math.max(0,1-d*d/(50*50))*36;
+  if(ex.id==='latStretch'){
+    for(const s of [-1,1]){
+      const q=s===1?pose.R:pose.L,d=len(sub(q.hand,q.sh));
+      q.hand[0]+=Math.max(0,1-d*d/2500)*36;
+      [q.elbow,q.hand]=ikPole(q.sh,q.hand,add(q.sh,[-.5,0,s]),SEG.ua,SEG.fa);
     }
-    const direction=[pole[0],pole[1],pole[2]*s];
-    [q.elbow,q.hand]=ikPole(q.sh,target,add(q.sh,direction),SEG.ua,SEG.fa);
   }
   return pose;
 }
@@ -377,7 +500,7 @@ const HANDS = {
   </svg><span>Handhaltung</span>`,
 };
 
-export const defaultYaw = (ex) => ex.yaw ?? (ex.view === 'front' ? 80 : 22);
+export const defaultYaw = (ex) => ex.yaw ?? (ex.id==='armCircles'?45:ex.view === 'front' ? 80 : 22);
 
 // Draufsicht nur bei Bodenübungen (Liegen, Sitzen, Stütz): Hüfte am Anfang tief, keine Stange
 export const canTop = (ex) => !ex.bar && ex.keys[0].pose.hip[1] < 60;
@@ -465,7 +588,7 @@ export class Figure {
     this.shadow = ex.noFloor ? null : el('ellipse', { class: 'fig-shadow', cy: -1 }, back);
     this.bar = ex.bar ? el('line', { class: 'fig-bar' }, back) : null;
     this.props = (ex.props || []).map((b) => ({ b, e: el('path', { class: 'fig-prop' }, back) }));
-    if(ex.band && ex.band!=='hands') for(const side of ex.band==='hands'?['L']:['L','R']){
+    if(Array.isArray(ex.band)) for(const side of ['L','R']){
       this.bands.push({side,e:el('path',{class:'fig-band'+(ex.towel?' towel':'')},back)});
     }
     this.host.appendChild(svg);
@@ -581,7 +704,7 @@ export class Figure {
     const P=this.mir?flipPose(raw):raw;
     for(const {side,e} of this.bands){
       const q=P[side],sg=(side==='L'?-1:1)*mz;
-      const anchor=ex.band==='hands'?P.R.hand:ex.band==='feet'?q.ankle:ex.view==='front'?[0,ex.band[1],ex.band[0]*mz+sg*8]:[ex.band[0],ex.band[1],sg*8];
+      const anchor=ex.view==='front'?[0,ex.band[1],ex.band[0]*mz+sg*8]:[ex.band[0],ex.band[1],sg*8];
       e.setAttribute('d',path(pr(anchor),pr(q.hand)));
     }
     if(this.shadow&&!this.top){

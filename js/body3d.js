@@ -131,7 +131,7 @@ function sharedMesh(meshes,s,id){
 const cache=new Map(), surfaces=new Map();
 function model(ex,small){
  const m=2,meshes=[];
- const key=[ex.db==='one'?ex.id:ex.db||false,!!ex.bar,ex.band==='hands'?ex.id:!!ex.band,punches.has(ex.id),small].join('/');
+ const key=[ex.db==='one'?ex.id:ex.db||false,!!ex.bar,ex.band==='hands'?ex.id:ex.band==='feet'?'feet':!!ex.band,punches.has(ex.id),small].join('/');
  if(cache.has(key))return cache.get(key);
 
  const add=(name,rows,part=name,s=1)=>{
@@ -142,6 +142,7 @@ function model(ex,small){
  add('body',m? [[-9,.3,.3],[-6,11,7],[1,16,10],[9,16,10],[17,13,9],[26,14.3,10],[36,17.7,11],[43,19.5,11.3],[49,20,9.3],[53,17,7],[56,9,5.8],[58,.2,.2]]:[[-8,.1,.1],[-4,13,8],[6,15,10],[20,13,9],[45,19,10],[51,18,8],[55,9,5],[56,.1,.1]]);
  add('neck',[[49,.1,.1],[52,6,6],[59,5.1,5.6],[65,5,5],[67,.1,.1]]);
  add('head',m? [[-11,.1,.1,6],[-10,4,4,4.4],[-7,6.6,7.3,1.8],[-1,8.1,9.8],[5,8,9.6,-.6],[9,5.7,7,-.9],[11,.1,.1,-1]]:oval(8.7,10.7,9.3));
+ if(ex.band==='feet')for(const s of [-1,1])add('strap'+s,[[0,1.3,1.3],[1,1.3,1.3]]);
  if(ex.band==='hands')add('strap',[[0,1.3,1.3],[1,1.3,1.3]]);
  for(let s of [-1,1]){
  let limb=(name,rows)=>add(name+s,rows,name,s);
@@ -280,6 +281,7 @@ function gripAxis(ex,s,u,f){
  return x;
 }
 
+const joinedHands=new Set(['sumoSquat','sideLunge','deepSquatHold','russianTwist','claspedFold']);
 const punches = new Set(['shadowBoxing', 'uppercuts', 'overheadPunch', 'boxKnee']);
 const overhead = new Set(['jumpingJack','stepJacks','starJump','armCircles','sideReach','latStretch','neckStretch','shoulderStretch']);
 const horizontal = new Set(['armSwings','proneYTW','pronePulldown','reverseSnowAngel']);
@@ -344,7 +346,30 @@ function freeHand(p,ex,s,u,hand,elbow,previous) {
   }
   let curl=0;
   const held=smooth(0,.25,u)*(1-smooth(.8,1,u));
-  if(id==='tableRow'){
+  if(joinedHands.has(id)){
+    const axis=p.upper[1],up=p.upper[2],front=p.upper[3];
+    dir=id==='claspedFold'?unit(sub(hand,at(p.upper,0,26,0))):unit(plus(up,mul(front,.55)));
+    dir=unit(sub(dir,mul(axis,dot(dir,axis))));
+    x=mul(cross(dir,axis),-s);
+  }else if(id==='torsoTwist'){
+    dir=unit(plus(p.upper[3],mul(p.upper[2],.54)));
+    x=mul(cross(dir,p.upper[1]),-s);
+  }else if(id==='crossKneeRaise'||id==='sideKneeElbow'){
+    dir=unit(plus(p.upper[2],mul(p.upper[3],-.25)));
+    x=mul(cross(dir,p.upper[1]),-s);
+  }else if(id==='armCircles'){
+    dir=f;x=mul(cross(f,Y),-1);
+  }else if(id==='neckStretch'&&s<0){
+    dir=unit(mix(f,[.8,-.45,0],.57*held));
+    x=Z;
+  }else if(id==='tricepStretch'){
+    dir=s>0?rotate(f,cross(f,X),.60*held):unit(mix(f,[.8,-.52,-.25],held*.88));
+    x=s>0?X:Z;
+  }else if(id==='shoulderStretch'){
+    dir=s>0?f:unit(mix(f,[.12,1,-.4],held*.82));x=s>0?unit(cross(f,Z)):X;
+  }else if(id==='seatedTwist'&&s<0){
+    x=unit(mix(X,Y,held));
+  }else if(id==='tableRow'){
     dir=unit([0,1,-.15*s]);
     x=mul(Z,s);
     curl=1.36;
@@ -358,8 +383,8 @@ function freeHand(p,ex,s,u,hand,elbow,previous) {
     dir=unit(mix(dir,[0,-.52,-1],held));
     x=mix(x,Y,held);
     curl=1.32*held;
-  }else if(id==='claspedFold'||id==='chestStretch'){
-    const join=id==='claspedFold'?1:held;
+  }else if(id==='chestStretch'){
+    const join=held;
     const along=unit(sub(hand,elbow));
     const axis=frame(elbow,hand,X)[1];
     const out=unit(cross(axis,along));
@@ -375,7 +400,7 @@ function freeHand(p,ex,s,u,hand,elbow,previous) {
     p['thumb'+s]=palm;
     return;
   }
-  const bend=relax*(.25+.22*swing)+curl;
+  const bend=joinedHands.has(id)||id==='crossKneeRaise'||id==='sideKneeElbow'?0:relax*(.25+.22*swing)+curl;
   for(let i=0;i<4;i++){
     const angle=bend*(.72+.21*i);
     const y=rotate(palm[2],palm[3],angle);
@@ -383,7 +408,7 @@ function freeHand(p,ex,s,u,hand,elbow,previous) {
     p['finger'+i+'_'+s]=[sub(pivot,mul(y,7)),palm[1],y,cross(palm[1],y)];
   }
   const thumb=at(palm,-s*3.65,4.7,.45);
-  const tip=at(palm,-s*(5.6-bend),8,1+2*bend);
+  const tip=at(palm,-s*(5.6-bend),8,joinedHands.has(id)?0:1+2*bend);
   p['thumb'+s]=frame(thumb,tip,palm[1]);
 }
 
@@ -452,6 +477,10 @@ export function rig(ex,P,u,previous=P){
   let arm=limb(shoulder,elbow,negative(upper[1]),29);
   p['arm'+s]=arm;p['delt'+s]=[at(arm,-s,2.4,0),...arm.slice(1)];
   const db=ex.db&&(ex.db!=='R'||s===1);
+  if(ex.band==='feet'){
+    const anchor=plus(a,[s*6,-5,9]);
+    p['strap'+s]=limb(anchor,hand,X,1);
+  }
   if(shared){
    if(s===1)p.weight1=grip;
    const wrist=at(grip,...sharedWrist(ex.id,s));
@@ -530,7 +559,7 @@ export class Body3D {
   for(const [name,mesh] of model(ex,this.small)){
    if(this.close&&!/^(weight|fore|hand|thumb|finger[0-3]_)(-?1)$/.test(name))continue;
    if(this.close&&name.endsWith('-1')&&ex.db!=='one')continue;
-   this.palette=name==='strap'?[ex.towel?[148,202,255]:[74,237,173]]:this.colors[name.endsWith('-1')?0:1];
+   this.palette=name.startsWith('strap')?[ex.towel?[148,202,255]:[74,237,173]]:this.colors[name.endsWith('-1')?0:1];
    drawMesh(mesh,frames[name],this,2,cam);
   }
   ctx.putImageData(this.image,0,0);
