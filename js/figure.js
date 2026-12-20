@@ -221,6 +221,35 @@ export function samplePose(ex, u) {
   return lerpVal(normPose(a.pose, ex.view), normPose(b.pose, ex.view), (EASE[ex.ease] || EASE.sine)(local));
 }
 
+// Stabile Ellbogenrichtung bei Handzielen nahe der Schulter.
+// Achsen: vorwärts, hoch, seitlich. Die Stützpunkte bleiben fest.
+const elbowPoles = {
+  plankShoulderTaps: [-1, -.25, .48],
+  burpee: [-1, -.2, .65],
+  tricepStretch: [1, .6, .75],
+  latStretch: [-.5, 0, 1],
+  neckStretch: [.25, -.3, 1],
+  shoulderStretch: [.2, -1, .45],
+  sideReach: [0, 0, 1],
+};
+export function animatedPose(ex,u) {
+  const pose=computePose(samplePose(ex,u),ex.view);
+  const pole=elbowPoles[ex.id];
+  if(!pole)return pose;
+  for(const side of ['L','R']){
+    const q=pose[side],s=side==='L'?-1:1;
+    const target=[...q.hand];
+    // Den Arm beim Aufrichten vor dem Körper hochführen.
+    const d=len(sub(target,q.sh));
+    if(ex.id==='burpee'||ex.id==='latStretch'){
+      target[0]+=Math.max(0,1-d*d/(50*50))*36;
+    }
+    const direction=[pole[0],pole[1],pole[2]*s];
+    [q.elbow,q.hand]=ikPole(q.sh,target,add(q.sh,direction),SEG.ua,SEG.fa);
+  }
+  return pose;
+}
+
 // ---- Zeichnen ----
 const FIGS = new Set();
 const observer=typeof IntersectionObserver==='undefined'?null:new IntersectionObserver(entries=>{
@@ -300,7 +329,7 @@ export function boundsFor(ex) {
     top = Math.max(top, y+pad);
   }
   for (let i=0; i<24; i++) {
-    const p = computePose(samplePose(ex,i/24),ex.view);
+    const p = animatedPose(ex,i/24);
     include(p.head,15);
     for (const q of [p.L,p.R]) {
       include(q.hand,ex.db==='one'?25:19);
@@ -396,7 +425,7 @@ export class Figure {
     if (!this.top) this.yaw = (540 - this.yaw) % 360;
     this.lastView = null;
   }
-  pose(u) { const P = computePose(samplePose(this.ex, u), this.ex.view); return this.mir ? flipPose(P) : P; }
+  pose(u) { const P = animatedPose(this.ex,u); return this.mir ? flipPose(P) : P; }
   setPaused(p) {
     if (p === this.paused) return;
     if (p) this.pauseAt = performance.now();
@@ -459,7 +488,7 @@ export class Figure {
       this.lastView = viewKey;
     }
     const u = ((t - this.t0) / ex.cycle) % 1;
-    const raw=computePose(samplePose(ex,u),ex.view);
+    const raw=animatedPose(ex,u);
     const P=this.mir?flipPose(raw):raw;
     for(const {side,e} of this.bands){
       const q=P[side],sg=(side==='L'?-1:1)*mz;
@@ -470,7 +499,10 @@ export class Figure {
       const center=pr(mul(add(P.L.ankle,P.R.ankle),.5));
       this.shadow.setAttribute('cx',center[0]);this.shadow.setAttribute('rx',46);this.shadow.setAttribute('ry',4);
     }
-    this.body.paint(raw,u,this.yaw,this.mir,ph,this.svg.viewBox.baseVal);
+    const lag = Math.min(.065, 110 / ex.cycle);
+    const previous = ex.bar || ex.band || ex.db && ex.db!=='R' || ex.keys.length===1
+      ? raw : animatedPose(ex,(u+1-lag)%1);
+    this.body.paint(raw,u,this.yaw,this.mir,ph,this.svg.viewBox.baseVal,previous);
   }
 
 }

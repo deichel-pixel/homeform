@@ -93,7 +93,7 @@ function digit(path,material){
 const cache=new Map(), surfaces=new Map();
 function model(ex,small){
  const m=2,meshes=[];
- const key=[ex.db||false,!!ex.bar,!!ex.band,small].join('/');
+ const key=[ex.db||false,!!ex.bar,!!ex.band,punches.has(ex.id),small].join('/');
  if(cache.has(key))return cache.get(key);
 
  const add=(name,rows,part=name,s=1)=>{
@@ -113,7 +113,7 @@ function model(ex,small){
  limb('arm',[[-6,.1,.1],[-4,5.8,5.7],[2,7.2,7.4],[8,6.2,6.5],[15,5.4,6],[20,5,5.6],[27,3.9,4.2],[30,3.8,3.8],[34,.1,.1]]);
  limb('fore',[[-4,.1,.1],[0,4,4],[7,4.7,4.8],[14,4,4.3],[25,2.7,2.6],[29,2.5,2.5],[31,.1,.1]]);
  const db=ex.db&&(ex.db!=='R'||s===1);
- const closed=db||ex.bar||ex.band;
+ const closed=db||ex.bar||ex.band||punches.has(ex.id);
  if(closed){
  if(db&&(ex.db!=='one'||s===1))limb('weight',[[-12,0,0],[-11.9,5.6,5.6],[-11,6.6,6.6],[-7,6.6,6.6],[-6,5.7,5.7],[-5.9,1.35,1.35],[-5.4,1.35,1.35],[5.4,1.35,1.35],[5.9,1.35,1.35],[6,5.7,5.7],[7,6.6,6.6],[11,6.6,6.6],[11.9,5.6,5.6],[12,0,0]]);
 
@@ -179,6 +179,7 @@ function drawMesh(mesh,F,M,m,cam){
 const teal=[58,231,211],finger=[221,232,248],steel=[111,132,165];
 function palette(ex,hot,side){
  const p=[bg,orange,gold,steel,teal,finger,...Array(14).fill(bg)];
+ if(punches.has(ex.id))p[4]=finger;
  const on=r=>hot.has(r)||hot.has(r+'.'+side);
  const has=s=>ex.muscles.some(m=>m.includes(s));
  if(on('th')){
@@ -235,7 +236,79 @@ function gripAxis(ex,s,u,f){
  return x;
 }
 
-export function rig(ex,P,u){
+const punches = new Set(['shadowBoxing', 'uppercuts', 'overheadPunch']);
+const overhead = new Set(['jumpingJack','stepJacks','starJump','armCircles','sideReach','latStretch','neckStretch','shoulderStretch']);
+const horizontal = new Set(['armSwings','proneYTW','pronePulldown','reverseSnowAngel']);
+const onBench = new Set(['chairDip','inclinePushup','oneArmRowBench']);
+const floorReach = new Set(['superman','birdDog','childPose','puppyPose','proneYTW','pronePulldown']);
+function smooth(lo,hi,value) {
+  const t=clamp((value-lo)/(hi-lo));
+  return t*t*(3-2*t);
+}
+
+// Freie Hände folgen dem Unterarm mit etwas Verzögerung. Die verzögerte
+// Pose kommt aus dem Übungszyklus, damit auch Pause und Spiegelung stimmen.
+function freeHand(p,ex,s,u,hand,elbow,previous) {
+  const id=ex.id, f=unit(sub(hand,elbow));
+  const old=unit(sub(xyz(previous.hand),xyz(previous.elbow)));
+  const velocity=sub(hand,xyz(previous.hand));
+  const swing=clamp(Math.hypot(...velocity)/20);
+  const fist=punches.has(id);
+  const bench=onBench.has(id)?ex.props[0].v1:0;
+  const height=hand[1]-bench;
+  const contact=1-smooth(5,id==="burpee"?32:19,height);
+  const reach=floorReach.has(id)||overhead.has(id)||id==='reachUp';
+  const relax=(1-contact)*(reach?.25:1);
+  // Die Schwerkraft senkt lockere Hände, die Finger folgen zeitversetzt.
+  const trail=plus(mul(sub(old,f),.38),mul(velocity,-.004));
+  const offset=plus(mul(trail,min(1,.24/(Math.hypot(...trail)||1))),mul(Y,-.16*relax));
+  let dir=unit(plus(f,fist?[0,0,0]:offset));
+  const wide=overhead.has(id),flat=horizontal.has(id);
+  let lateral=frame([0,0,0],dir,wide?Z:flat?Y:X);
+  let x=wide?mul(lateral[3],-1):flat?lateral[3]:mul(lateral[3],s);
+  if(id==='armCircles') x=mul(lateral[1],-s);
+  else if(wide) x=rotate(x,lateral[1],-s*(1-smooth(-1,.25,dir[1]))*1.35);
+  if(flat) x=rotate(x,lateral[1],id==='armSwings'?s*1.1:0);
+  if(!wide&&!flat){
+    const pronation=floorReach.has(id)?1.35:id==='squat'||id==='speedSquat'?1.28*smooth(.25,.95,dir[2]):.18+.3*swing;
+    x=rotate(x,lateral[1],pronation);
+  }
+  if(fist){
+    const extension=clamp(Math.hypot(...sub(hand,p['arm'+s][0]))/56);
+    x=rotate(x,lateral[1],id==='uppercuts'?-.95:smooth(.62,.98,extension)*1.45);
+  }
+  if(id==='wristStretch'&&s===1){
+    const held=smooth(.03,.25,u)*(1-smooth(.8,.99,u));
+    dir=unit(mix(dir,[0,-1,.1],held));
+    x=mix(x,rotate(negative(X),Z,smooth(.45,.65,u)*pi),held);
+  }
+  if(contact>0){
+    // Stützpunkte bleiben stabil, auch wenn der Ellbogen wandert.
+    const forward=id==='sidePlank'?[s,0,0]:id==='diamondPushup'?unit([-.23*s,0,1]):Z;
+    const planted=cross(forward,negative(Y));
+    dir=unit(mix(dir,forward,contact));
+    x=mix(x,planted,contact);
+  }
+  const palm=frame(hand,plus(hand,dir),x);
+  p['hand'+s]=palm;
+  if(fist){
+    for(let i=0;i<4;i++)p['finger'+i+'_'+s]=palm;
+    p['thumb'+s]=palm;
+    return;
+  }
+  const bend=relax*(.25+.22*swing);
+  for(let i=0;i<4;i++){
+    const angle=bend*(.72+.21*i);
+    const y=rotate(palm[2],palm[3],angle);
+    const pivot=at(palm,0,7,0);
+    p['finger'+i+'_'+s]=[sub(pivot,mul(y,7)),palm[1],y,cross(palm[1],y)];
+  }
+  const thumb=at(palm,-s*3.65,4.7,.45);
+  const tip=at(palm,-s*(5.6-bend),8,1+2*bend);
+  p['thumb'+s]=frame(thumb,tip,palm[1]);
+}
+
+export function rig(ex,P,u,previous=P){
  const hip=xyz(P.hip),sh=xyz(P.sh),head=xyz(P.head),waist=xyz(P.waist);
  const right=sub(xyz(P.R.sh),xyz(P.L.sh)),body=frame(hip,sh,right);
  const lower=frame(hip,waist,sub(xyz(P.R.hip),xyz(P.L.hip)));
@@ -280,10 +353,7 @@ export function rig(ex,P,u){
   }else{
    const fore=limb(elbow,hand,negative(upper[1]),27);
    p['fore'+s]=fore;
-   const support=hand[1]<9&&elbow[1]>hand[1]+9;
-   const palm=support?[hand,X,Z,negative(Y)]:[hand,fore[1],unit(fore[2]),fore[3]];
-   for(let i=0;i<4;i++)p['finger'+i+'_'+s]=palm;
-   p['hand'+s]=palm;p['thumb'+s]=[at(palm,-s*3.4,5,1.3),...palm.slice(1)];
+   freeHand(p,ex,s,u,hand,elbow,previous[s===1?'R':'L']);
   }
  }
  return p;
@@ -306,7 +376,7 @@ export class Body3D {
   this.image=this.pix=this.zbuf=null;
   this.canvas.width=1;
  }
- paint(P,u,yaw,mirror,pitch,box){
+ paint(P,u,yaw,mirror,pitch,box,previous=P){
   const {canvas,ctx,ex}=this;
   if(this.close && !pitch)pitch=.24;
   const w=canvas.clientWidth,h=canvas.clientHeight;
@@ -323,7 +393,7 @@ export class Body3D {
   this.scale=min(W/box.width,H/box.height);
   this.ox=W/2-horizontal*(box.x+box.width/2)*this.scale;
   this.oy=H/2-(box.y+box.height/2)*this.scale;
-  const frames=this.frames=rig(ex,P,u);
+  const frames=this.frames=rig(ex,P,u,previous);
   if(this.close){
    const center=frames.weight1[0];
    this.scale=min(W,H)/35;

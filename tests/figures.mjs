@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { EXERCISES } from '../js/exercises.js';
-import { computePose, samplePose, hotOf } from '../js/figure.js';
+import { animatedPose, hotOf } from '../js/figure.js';
 import { rig, Body3D } from '../js/body3d.js';
 
 // Render without browser dependencies, including the actual depth buffer.
@@ -12,15 +12,33 @@ globalThis.document={createElement:()=>({
 assert.equal(EXERCISES.length,164);
 for(const ex of EXERCISES){
  const body=new Body3D({classList:{contains:()=>true},appendChild(){}},ex,hotOf(ex));
- for(let k=0;k<24;k++){
-  const u=k/24,P=computePose(samplePose(ex,u),ex.view),frames=rig(ex,P,u);
+ let last;
+ for(let k=0;k<=100;k++){
+  const u=(k%100)/100,P=animatedPose(ex,u);
+  const previous=animatedPose(ex,(u+1-Math.min(.065,110/ex.cycle))%1);
+  const frames=rig(ex,P,u,previous);
+  for(const s of [-1,1]){
+    for(const part of ['arm','fore','hand','thumb','finger0_','finger1_','finger2_','finger3_']){
+      assert.ok(frames[part+s],ex.id+' missing '+part);
+    }
+    const palm=frames['hand'+s];
+    for(const axis of palm.slice(1))assert.ok(Math.abs(Math.hypot(...axis)-1)<1e-5,ex.id+' hand axis');
+    if(last&&!ex.db&&!ex.band&&!ex.bar){
+      for(const axis of [1,2]){
+        const cos=palm[axis].reduce((a,v,i)=>a+v*last['hand'+s][axis][i],0);
+        assert.ok(cos>0.5,ex.id+' abrupt hand rotation at '+u);
+      }
+    }
+    if(['pushup','chairDip','inclinePushup'].includes(ex.id))assert.ok(palm[3][1]<-.99,ex.id+' support');
+  }
+  last=frames;
   for(const [name,frame] of Object.entries(frames)){
    assert.ok(frame.flat().every(Number.isFinite),ex.id+' '+name);
   }
-  if(k%6)continue;
-  body.close=!!ex.db&&k===18;
-  body.small=k===12;
-  body.paint(P,u,k*15,k===12,k===6?.9:0,{x:-180,y:-280,width:360,height:440});
+  if(k%25||k===100)continue;
+  body.close=!!ex.db&&k===75;
+  body.small=k===50;
+  body.paint(P,u,k*3.6,k===50,k===25?.9:0,{x:-180,y:-280,width:360,height:440},previous);
   assert.ok(body.pix.some((v,i)=>i%4===3&&v),ex.id+' empty');
  }
 }
