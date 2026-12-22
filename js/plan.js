@@ -4,7 +4,7 @@ import { num } from './i18n.js';
 
 export const LEVELS = ['Anfänger', 'Mittel', 'Fortgeschritten'];
 export const TAKT = [[30, 20], [40, 20], [40, 15]];
-export const MINUTES = { 10: [2, 6, 2], 15: [2, 10, 3], 20: [3, 14, 3], 30: [4, 22, 4], 45: [5, 35, 5], 60: [6, 48, 6] };
+export const MINUTES = { 5: [1, 3, 1], 10: [2, 6, 2], 15: [2, 10, 3], 20: [3, 14, 3], 30: [4, 22, 4], 45: [5, 35, 5], 60: [6, 48, 6] };
 
 export const effDays = (p) => Math.max(1, Math.min(p.days, 7 - p.blocked.length));
 
@@ -178,6 +178,8 @@ export function itemLabel(it) {
 export const dbNeed = (e) => e.dbN || (e.db === 'one' ? 1 : 2);
 const BENCH_OF = { floorPress: 'benchPress', floorFly: 'benchFly', skullCrusher: 'benchSkullCrusher', dbPullover: 'benchPullover' };
 
+// Leises Training (p.quiet): keine Sprünge und kein Laufen auf der Stelle
+export const noisy = (e) => !!e.loud || e.id === 'jogInPlace';
 export function available(p, diff = 0) {
   const items = dbItems(p);
   const eq = new Set(['none']);
@@ -191,6 +193,7 @@ export function available(p, diff = 0) {
   const list = EXERCISES.filter((e) => eq.has(e.equip)
     && (!e.needs || (e.needs === 'box' && p.box))
     && !(e.equip === 'db' && !pair && dbNeed(e) === 2)
+    && !(p.quiet && noisy(e))
     && e.level <= maxLvl && !e.stress.some((s) => p.issues.includes(s)) && !out.includes(e.id));
   // Mit Kiste werden Bodenübungen zur Bank-Variante
   const ids = new Set(list.map((e) => e.id));
@@ -406,6 +409,7 @@ export function buildWorkout(p, idx, A = {}, seen = {}) {
   const rest = Math.max(10, r5(TAKT[p.level][1] * (1 - 0.1 * vol)));
   const [wMin, mMin, cMin] = MINUTES[p.minutes];
   const beginnerLong = p.level === 0 && p.minutes >= 45;
+  const express = p.minutes <= 5; // 5 Minuten: kurzer Zirkel ohne Halbzeitpause
   const base = p.minutes <= 10 ? 3 : p.minutes <= 15 ? 4 : p.minutes <= 30 ? 6 : 8;
   const roundRest = 30; // Pause zwischen Blöcken bzw. Runden; 1 Minute gibt es nur zur Halbzeit
   const mainMin = beginnerLong ? mMin - 4 : mMin;
@@ -417,6 +421,7 @@ export function buildWorkout(p, idx, A = {}, seen = {}) {
   // Die Zeit-Pyramide (Stufen ab 20 s) nur an Cardio-Tagen; an Krafttagen kommt stattdessen das nächste Format
   let format = FORMAT_ORDER[idx % FORMAT_ORDER.length];
   if (format === 'pyramid' && focus !== 'cardio') format = FORMAT_ORDER[(idx + 1) % FORMAT_ORDER.length];
+  if (express) format = 'circuit';
   // Cardio-Tage: nur so viele Übungen, wie es verschiedene Cardio-Übungen gibt (Varianten zählen einmal)
   const cardioIds = new Set(mainPool.filter((x) => x.cats.includes('cardio')).map((x) => x.id));
   const maxN = focus === 'cardio' ? [...cardioIds].filter((id) => { const e = byId(id); return !(e.easier && cardioIds.has(e.easier)); }).length : Infinity;
@@ -516,7 +521,7 @@ export function buildWorkout(p, idx, A = {}, seen = {}) {
     .map((e) => e.id) : ['forwardFold'];
   const coolTotal = (cMin + (beginnerLong ? 4 : 0)) * 60;
   const full = (id) => (byId(id).sides ? 60 : 40);
-  const hasT = coolPool.includes('tricepStretch');
+  const hasT = !express && coolPool.includes('tricepStretch');
   let cool = [];
   let left = coolTotal - (hasT ? full('tricepStretch') : 0);
   for (let i = 0; left > 15 && i < coolIds.length; i++) {
@@ -538,7 +543,22 @@ export function buildWorkout(p, idx, A = {}, seen = {}) {
   // Mit der kürzeren Übung neu planen, damit die Gesamtdauer wieder passt
   const { blocks, blockRest, half } = makeBlocks(format, base, mainMin * 60, p.level, work, rest, roundRest, main.length, maxN, hard);
   const db = allocate(p, main, A);
-  return { v: 8, idx, name, focus, prev, slotCats, diff, vol, format, work, rest, roundRest, blockRest, half, blocks, main, warmup, cooldown, hard, ...db };
+  return { v: 8, quiet: !!p.quiet, idx, name, focus, prev, slotCats, diff, vol, format, work, rest, roundRest, blockRest, half, blocks, main, warmup, cooldown, hard, ...db };
+}
+
+// ---------- Eigene Workouts ----------
+// c: { id, name, ex: [Übungen], rounds, work, warm, cool }. Läuft als Zirkel, Pausen kommen aus dem Level.
+// n: laufende Nummer, damit Aufwärmen und Dehnen wechseln
+export function buildCustom(p, c, A = {}, seen = {}, n = 0) {
+  const prep = buildWorkout({ ...p, days: 3, blocked: [], minutes: 20 }, n, A, seen);
+  const all = c.ex.map((_, i) => i), R = c.rounds;
+  return {
+    v: 8, custom: c.id, quiet: !!p.quiet, idx: -1, name: c.name, focus: 'full', prev: [], slotCats: [], diff: 0, vol: A.vol || 0,
+    format: 'circuit', work: c.work, rest: prep.rest, roundRest: 30, blockRest: 0,
+    half: R >= 4 ? { block: 0, set: Math.round(R / 2) - 1 } : null,
+    blocks: [{ idx: all, works: Array(R).fill(c.work), rest: prep.rest, setRest: 30 }],
+    main: [...c.ex], warmup: c.warm ? prep.warmup : [], cooldown: c.cool ? prep.cooldown : [], hard: null, ...allocate(p, c.ex, A),
+  };
 }
 
 // =====================================================================
@@ -608,7 +628,10 @@ function makeBlocks(format, base, target, level, work, rest, roundRest, fixN = n
   const cands = [];
   const ns = (list) => (fixN ? [fixN] : list.filter((n) => n <= maxN).concat(list.every((n) => n > maxN) ? [Math.max(2, maxN)] : []));
   const add = (c, n, extra = 0) => cands.push({ ...c, format, n, extra, hard });
-  if (format === 'circuit') {
+  if (format === 'circuit' && target <= 240) {
+    // Express: 2–3 Übungen, 1–3 Runden, keine Halbzeitpause
+    for (const n of ns([3, 2])) for (let r = 1; r <= 3; r++) add({ blocks: [{ idx: [...Array(n).keys()], works: Array(r).fill(work), rest, setRest: rest }], blockRest: 0, half: null }, n);
+  } else if (format === 'circuit') {
     for (const n of ns([base])) {
       const all = [...Array(n).keys()];
       for (let r = 2; r <= 8; r++) add({ blocks: [{ idx: all, works: Array(r).fill(work), rest, setRest: roundRest }], blockRest: 0, half: { block: 0, set: Math.round(r / 2) - 1 } }, n);
@@ -653,7 +676,7 @@ function makeBlocks(format, base, target, level, work, rest, roundRest, fixN = n
 // Kurzbeschreibung des Ablaufs, z. B. „2 Blöcke à 3 Übungen × 2 Sätze, nach der Halbzeit nochmal“
 export function describe(w) {
   const b = w.blocks, n = w.main.length;
-  if (w.format === 'circuit') return `Zirkel: ${n} Übungen × ${b[0].works.length} Runden`;
+  if (w.format === 'circuit') { const r = b[0].works.length; return `Zirkel: ${n} ${n === 1 ? 'Übung' : 'Übungen'} × ${r} ${r === 1 ? 'Runde' : 'Runden'}`; }
   const sz = (list) => { const u = [...new Set(list.map((x) => x.idx.length))].sort(); return u.length > 1 ? `mit ${u[0]}–${u[u.length - 1]}` : `à ${u[0]}`; };
   if (w.format === 'split') { const G = b.length / 2; const S = b[0].works.length; return `${G} ${G === 1 ? 'Block' : 'Blöcke'} ${sz(b)} Übungen × ${S} ${S === 1 ? 'Satz' : 'Sätze'}, nach der Halbzeit nochmal`; }
   if (w.format === 'many') return `${b.length} Blöcke ${sz(b)} Übungen × ${b[0].works.length} Sätze`;
@@ -715,7 +738,7 @@ function rawTimeline(w) {
   w.warmup.forEach((x) => steps.push({ kind: 'work', phase: 'warmup', id: x.id, secs: x.secs }));
   steps.push({ kind: 'rest', phase: 'main', secs: 15, next: w.main[w.blocks[0].idx[0]], label: 'Gleich geht’s los', intro: true });
   steps.push(...mainSteps(w));
-  steps.push({ kind: 'rest', phase: 'cooldown', secs: 10, next: w.cooldown[0]?.id, label: 'Super! Jetzt dehnen' });
+  if (w.cooldown.length) steps.push({ kind: 'rest', phase: 'cooldown', secs: 10, next: w.cooldown[0].id, label: 'Super! Jetzt dehnen' });
   w.cooldown.forEach((x) => steps.push({ kind: 'work', phase: 'cooldown', id: x.id, secs: x.secs }));
   return steps;
 }

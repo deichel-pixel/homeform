@@ -69,7 +69,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .chip.on { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); }
 .seg { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 8px; }
 .seg .chip { border-radius: 14px; padding: 14px 4px; text-align: center; }
-.seg.six { grid-auto-flow: row; grid-template-columns: repeat(3, 1fr); }
+.seg.six { grid-auto-flow: row; grid-template-columns: repeat(4, 1fr); }
 
 /* Stepper */
 .stepper { display: flex; align-items: center; justify-content: center; gap: 22px; }
@@ -162,7 +162,7 @@ html[lang="es"] .figbox[data-rot]::after { content: "⟲ desliza para girar"; }
   flex: 1; max-width: 150px; border: 0; background: none; color: var(--muted);
   display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 12px; font-weight: 650; padding: 6px;
 }
-.tabbar .ti { font-size: 16px; }
+.tabbar .ti { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .tabbar button.on { color: var(--accent); }
 
 /* Bibliothek */
@@ -259,6 +259,40 @@ main:has(> .player) { padding-bottom: calc(12px + var(--safe-b)); }
 .swb b { font-size: 28px; font-weight: 850; animation: pulse .5s ease-in-out infinite alternate; }
 .swb span { font-size: 64px; line-height: 1; font-weight: 850; color: var(--accent); font-variant-numeric: tabular-nums; }
 @keyframes pulse { to { opacity: .55; } }
+/* Kalender, Erfolge, eigene Workouts */
+.cal { display: grid; grid-template-columns: repeat(7, 1fr); gap: 5px; text-align: center; }
+.cal > b { font-size: 12px; color: var(--muted); padding-bottom: 2px; }
+.cal button { aspect-ratio: 1; border: 2px solid transparent; border-radius: 50%; background: none; color: var(--text); font-size: 14px; padding: 0; font-weight: 600; max-width: 46px; width: 100%; justify-self: center; }
+.cal button.rest { color: var(--muted); background: var(--surface-2); }
+.cal button.joker { background: rgba(90, 169, 255, .22); color: #9fccff; }
+.cal button.done { background: var(--accent); color: #141006; font-weight: 800; }
+.cal button.now { border-color: var(--text); }
+.legend { display: flex; gap: 16px; flex-wrap: wrap; }
+.legend span { display: inline-flex; align-items: center; gap: 6px; }
+.legend i { width: 11px; height: 11px; border-radius: 50%; background: #4a5060; }
+.legend i.done { background: var(--accent); }
+.legend i.joker { background: #5aa9ff; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.badges { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.badge { background: var(--surface-2); border-radius: 14px; padding: 12px 6px; text-align: center; }
+.badge span { display: block; font-size: 30px; line-height: 1.2; }
+.badge b { font-size: 12px; line-height: 1.25; display: block; margin-top: 4px; }
+.confetti { position: fixed; inset: 0; overflow: hidden; pointer-events: none; z-index: 60; }
+.confetti i { position: absolute; top: -14px; width: 8px; height: 13px; border-radius: 2px; animation: fall 2.3s ease-in both; }
+@keyframes fall { to { transform: translate(var(--x), 105vh) rotate(720deg); } }
+.swapbtn.play { background: var(--accent); color: #141006; }
+.swapbtn:disabled, .back:disabled { opacity: .3; }
+.picklist { display: flex; flex-direction: column; gap: 6px; }
+.pickrow { display: flex; align-items: center; gap: 12px; text-align: left; background: var(--surface); border: 2px solid transparent; border-radius: 14px; padding: 6px 12px 6px 6px; }
+.pickrow[hidden] { display: none; }
+.pickrow > span { flex: 1; min-width: 0; }
+.pickrow .t { display: block; font-weight: 700; }
+.pickrow .d { display: block; color: var(--muted); font-size: 13px; }
+.pickrow .d.warn { color: #ffb27a; }
+.pickrow .ck { font-style: normal; font-size: 22px; font-weight: 800; color: var(--muted); width: 26px; text-align: center; }
+.pickrow.on { border-color: var(--accent); background: var(--accent-soft); }
+.pickrow.on .ck { color: var(--accent); }
+.pickok { position: sticky; bottom: 0; }
 /* Suche in der Übungsübersicht */
 .searchbox { position: relative; }
 .searchbox input { width: 100%; background: var(--surface); color: var(--text); border: 1px solid var(--line); border-radius: 12px; padding: 12px 46px 12px 14px; font: inherit; font-size: 16px; }
@@ -366,3 +400,6 @@ input.range { width: 100%; accent-color: var(--accent); height: 28px; }
 .toast.show { opacity: 1; transform: translate(-50%, 0); }
 .toast.up { bottom: auto; top: calc(env(safe-area-inset-top, 0px) + 84px); } /* im Workout oben, damit der Timer frei bleibt */
 select.sel.wide { width: 100%; }
+/* gestapelte Hinweise: jede Zeile für sich */
+.note.stack > b, .note.stack > span:not(.row) { display: block; }
+.note.stack > * + * { margin-top: 8px; }

@@ -6,7 +6,7 @@ import { weekBars, testLine } from './charts.js';
 import { EXERCISES, byId, EQUIP_LABEL, PHASE_LABEL, MUSCLE_GROUP } from './exercises.js';
 import {
   LEVELS, TAKT, MINUTES, FOCUS_LABEL, effDays, splitFor, splitName,
-  buildWorkout, timeline, retimeline, totalSecs, alternatives, bestAlternative,
+  buildWorkout, buildCustom, available, noisy, timeline, retimeline, totalSecs, alternatives, bestAlternative,
   describe, stepLabel, hardId, FORMAT_LABEL, FORMAT_INFO, continueIdx, rankedAlternatives,
   migrateProfile, allocate, adjWeights, itemLabel, dbItems, dbText, materials, trainedMuscles,
 } from './plan.js';
@@ -14,6 +14,7 @@ import {
   JOKER_MONTH, JOKER_MAX, accrueJokers, planBlock, blockDays, unblock, skipOf, isFixedBlocked,
   weekGoal, weekDone, streak, weeks, applyFeedback, adaptText, isoOf, dateOf,
 } from './progress.js';
+import { BADGES, newBadges } from './achieve.js';
 
 // ---------- Konstanten ----------
 const KEY = 'homeform.v1';
@@ -41,13 +42,22 @@ const TESTS = {
 
 // ---------- Speicher ----------
 const load = () => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; } };
-const DEFAULTS = () => ({ profile: null, settings: { sound: true, vibrate: true, askTime: true, volume: 100 }, tests: [], history: [], planIdx: 0, current: null, jokers: null, skips: [], seen: {}, adapt: { vol: 0, diff: 0, w: {}, run: 0 } });
+const DEFAULTS = () => ({ profile: null, settings: { sound: true, vibrate: true, askTime: true, volume: 100 }, tests: [], history: [], planIdx: 0, current: null, jokers: null, skips: [], custom: [], seen: {}, adapt: { vol: 0, diff: 0, w: {}, run: 0 } });
 const S = Object.assign(DEFAULTS(), load());
 migrateProfile(S.profile);
 if (S.settings.askTime === undefined) S.settings.askTime = true;
 if (S.settings.askSore === undefined) S.settings.askSore = true;
 if (S.settings.volume === undefined) S.settings.volume = 100;
+// Eigene Workouts prüfen (z. B. aus einer alten oder fremden Sicherung): nur bekannte Übungen, sinnvolle Zahlen
+S.custom = (Array.isArray(S.custom) ? S.custom : []).filter((c) => c && Array.isArray(c.ex)).map((c) => ({
+  id: String(c.id), name: String(c.name || 'Mein Workout'), ex: c.ex.filter((x) => byId(x)),
+  rounds: Math.min(8, Math.max(1, +c.rounds || 3)), work: Math.min(90, Math.max(15, +c.work || 40)), warm: !!c.warm, cool: !!c.cool,
+})).filter((c) => c.ex.length);
 const save = () => localStorage.setItem(KEY, JSON.stringify(S));
+
+// Leises Training: dauerhaft (Profil) oder nur heute. prof() = Profil, wie es heute gilt
+const quietNow = () => !!S.profile?.quiet || S.quietDate === today();
+const prof = () => (quietNow() ? { ...S.profile, quiet: true } : S.profile);
 
 // ---------- Namenssuche in der Übungsübersicht ----------
 // Groß/klein, Akzente, Binde- und Leerzeichen sind egal; „liegestuetz“ und „liegestutz“ finden beide „Liegestütz“.
@@ -286,6 +296,8 @@ function startRetest() {
   D = { ...JSON.parse(JSON.stringify(S.profile)), tests: {}, retest: true };
   testGo(0, 'intro');
 }
+// Welche angegebenen Beschwerden belastet dieser Test?
+const testHurts = (k) => byId(TESTS[k].ex).stress.filter((s) => (D.issues || []).includes(s)).map((s) => ISSUES[s]);
 function obGo(i) { D.i = i; OBS[OB[i]](); }
 
 function obHead(pos) {
@@ -305,6 +317,7 @@ const OBS = {
       <div class="stack-lg" style="padding-top:20px">
         <div><p class="accent" style="font-weight:800;letter-spacing:.08em">HOMEFORM</p>
         <h1 style="font-size:36px;margin-top:6px">Dein Training.<br>Zuhause.</h1></div>
+        <div class="chips"><span class="tag acc">Kostenlos</span><span class="tag acc">Ohne Anmeldung</span><span class="tag acc">Auch offline</span></div>
         ${fig('jumpingJack')}
         <p class="muted">In wenigen Minuten zu deinem Plan: ein paar Fragen und ein kurzer Fitnesstest, damit die Workouts genau zu dir passen.</p>
         <p class="small muted">${DISCLAIMER}</p>
@@ -417,12 +430,13 @@ const OBS = {
   },
 
   testIntro() {
-    const list = testKeys().map((k, i) => `<div class="stat"><span>${i + 1}. ${TESTS[k].title}</span><span class="muted small">${TESTS[k].mode === 'timed' ? '60 Sek.' : TESTS[k].mode === 'hold' ? 'halten' : 'max.'}</span></div>`).join('');
+    const list = testKeys().map((k, i) => `<div class="stat"><span>${i + 1}. ${TESTS[k].title}${testHurts(k).length ? ' <span class="accent" aria-hidden="true">⚠</span>' : ''}</span><span class="muted small">${TESTS[k].mode === 'timed' ? '60 Sek.' : TESTS[k].mode === 'hold' ? 'halten' : 'max.'}</span></div>`).join('');
     render(`${obHead(7)}
       <div class="stack-lg">
         <div class="stack"><h2>Kurzer Fitnesstest</h2>
         <p class="muted">Damit dein Plan weder zu leicht noch zu schwer ist. Dauert ca. 5 Minuten, zwischen den Tests kannst du dich ausruhen.</p></div>
         <div class="card">${list}</div>
+        ${testKeys().some((k) => testHurts(k).length) ? '<div class="note">⚠ belastet eine Stelle, an der du Beschwerden hast. Diese Tests kannst du einzeln überspringen, sie zählen dann nicht für dein Level.</div>' : ''}
         <div class="note plain">Leg das Handy so hin, dass du es sehen kannst. Musik (z. B. Spotify) kann weiterlaufen. Die App piept nur kurz und vibriert.</div>
         <button class="btn ghost" data-act="sound">🔊 Ton testen</button>
         <button class="link muted" data-act="skiptest" style="align-self:center">Test überspringen, Level selbst wählen</button>
@@ -435,11 +449,12 @@ const OBS = {
 // ---------- Test ----------
 function testGo(idx, phase, preset) {
   const keys = testKeys();
-  if (idx >= keys.length) return showResult();
+  if (idx >= keys.length) return Object.keys(D.tests).length ? showResult() : skipTest(); // alle übersprungen: Level selbst wählen
   const k = keys[idx], T = TESTS[k];
   const pos = (D.retest ? 0 : OB.length) + idx;
   const head = `${obHead(pos)}<p class="small muted">Test ${idx + 1} von ${keys.length}</p>`;
-  const back = () => (idx > 0 ? testGo(idx - 1, 'intro') : D.retest ? TABS.profile() : obGo(OB.length - 1));
+  const back = () => (idx > 0 ? testGo(idx - 1, 'intro') : D.retest ? TABS.progress() : obGo(OB.length - 1));
+  const hurts = testHurts(k);
 
   if (phase === 'intro') {
     Wake.off();
@@ -448,6 +463,7 @@ function testGo(idx, phase, preset) {
         <h2>${T.title}</h2>
         <div>${figRot(T.ex)}</div>
         <p class="muted">${T.how}</p>
+        ${hurts.length ? `<div class="note stack" style="gap:8px"><b>Dieser Test belastet: ${hurts.join(', ')}</b><span class="small">Bei Schmerzen lieber auslassen. Er zählt dann nicht für dein Level.</span><button class="link" data-act="leave" style="color:var(--accent)">Diesen Test überspringen →</button></div>` : ''}
         <button class="link" data-act="skip">Kann ich nicht → 0 eintragen</button>
         <button class="link muted" data-act="skiptest">${D.retest ? 'Ganzen Test überspringen' : 'Test überspringen, Level selbst wählen'}</button>
       </div>
@@ -457,6 +473,7 @@ function testGo(idx, phase, preset) {
       skiptest: skipTest,
       next: () => { Sound.init(); Wake.on(); testGo(idx, 'countdown'); },
       skip: () => testGo(idx, 'input', 0),
+      leave: () => { delete D.tests[k]; testGo(idx + 1, 'intro'); },
     });
     return;
   }
@@ -562,7 +579,7 @@ function skipTest() {
   openModal(`
     <div class="stack-lg">
       <div class="row spread"><h2>Level selbst wählen</h2><button class="back" data-act="close" aria-label="Schließen">✕</button></div>
-      <p class="muted small">Ohne Test schätzt du dich selbst ein. Den Test kannst du später im Profil jederzeit machen.</p>
+      <p class="muted small">Ohne Test schätzt du dich selbst ein. Den Test kannst du später unter „Fortschritt“ jederzeit machen.</p>
       <div class="stack">${LEVELS.map((l, i) => `<button class="option" data-act="lvl" data-v="${i}"><span><span class="t">${l}</span><br><span class="small muted">${hint[i]}</span></span></button>`).join('')}</div>
     </div>`,
   { close: closeModal, lvl: (v) => { closeModal(); D.tests = {}; finish(+v); } });
@@ -575,7 +592,8 @@ function showResult() {
   const keys = testKeys();
   const prev = D.retest ? S.tests[S.tests.length - 1] : null;
   const rows = keys.map((k) => {
-    const before = prev && prev.results[k] !== undefined ? `<span class="small muted"> (vorher ${prev.results[k]})</span>` : '';
+    if (D.tests[k] === undefined) return `<div class="stat"><span>${TESTS[k].title}</span><span class="muted">übersprungen</span></div>`;
+    const before = prev && prev.results?.[k] !== undefined ? `<span class="small muted"> (vorher ${prev.results[k]})</span>` : '';
     return `<div class="stat"><span>${TESTS[k].title}</span><span><b>${D.tests[k]}</b> ${TESTS[k].unit}${before} · <span class="lvl lvl${scores[k]}">${LEVELS[scores[k]]}</span></span></div>`;
   }).join('');
   const eff = effDays(D);
@@ -611,11 +629,13 @@ function finish(level) {
   }
   S.current = null; // Plan mit neuem Level/Profil neu erstellen
   if (Object.keys(entry.results).length) S.tests.push(entry);
+  clearRun();
+  const won = award();
   save();
   const wasRetest = D.retest;
   D = null;
   // Wiederholungstest: gleich zeigen, wie sich die Werte entwickelt haben
-  if (wasRetest) showProgress(true); else TABS.home();
+  if (wasRetest) { showProgress(true); if (won.length) { confetti(); toast(`Neuer Erfolg: ${won.map((b) => b.t).join(', ')}`); } } else TABS.home();
 }
 
 // =====================================================================
@@ -631,14 +651,14 @@ const minuteChips = (sel, act = 'pick') => `<div class="seg six">${Object.keys(M
 const planIdxNow = () => (S.pull && S.pull.at === S.planIdx ? S.pull.to : S.planIdx);
 function currentWorkout() {
   const c = S.current, idx = planIdxNow();
-  if (!c || c.idx !== idx || c.v !== 8 || (c.ov && c.ovDate !== today())) {
-    S.current = buildWorkout(S.profile, idx, S.adapt, S.seen);
+  if (!c || c.idx !== idx || c.v !== 8 || !!c.quiet !== quietNow() || (c.ov && c.ovDate !== today())) {
+    S.current = buildWorkout(prof(), idx, S.adapt, S.seen);
     save();
   }
   return S.current;
 }
 function setWorkoutMinutes(m) {
-  const p = S.profile;
+  const p = prof();
   const idx = planIdxNow();
   const old = S.current && S.current.idx === idx ? S.current : null;
   if (m === p.minutes) S.current = buildWorkout(p, idx, S.adapt, S.seen);
@@ -650,13 +670,21 @@ function setWorkoutMinutes(m) {
 function keepSwaps(old, w) {
   for (const [orig, nid] of Object.entries(old.repl || {})) {
     const i = w.main.indexOf(orig);
-    if (i < 0 || w.main.includes(nid)) continue;
+    if (i < 0 || w.main.includes(nid) || (w.quiet && noisy(byId(nid)))) continue;
     w.main = w.main.map((x, k) => (k === i ? nid : x));
     (w.repl ||= {})[orig] = nid;
     if (old.swaps && old.swaps[nid]) (w.swaps ||= {})[nid] = old.swaps[nid];
   }
   Object.assign(w, allocate(S.profile, w.main, S.adapt));
 }
+// „Heute leise“ an/aus: Workout mit gleicher Dauer neu planen
+function toggleQuiet() {
+  const m = workoutMinutes(currentWorkout());
+  S.quietDate = S.quietDate === today() ? null : today();
+  setWorkoutMinutes(m);
+}
+const quietRow = () => (S.profile.quiet ? '<p class="small muted">🤫 Leises Training ist im Profil eingeschaltet: keine Sprünge.</p>'
+  : `<div class="toggle"><span>🤫 Heute leise, ohne Sprünge</span><button class="switch ${quietNow() ? 'on' : ''}" data-act="quiet" aria-label="Heute leise, ohne Sprünge"></button></div>`);
 const workoutMinutes = (w) => w.ov || S.profile.minutes;
 
 // Start: fragt nach der Dauer (abschaltbar). Andere Dauer → angepasste Vorschau, dann Start.
@@ -723,11 +751,11 @@ function soreSwap(w, groups, easier) {
     let nid = null;
     if (easier) {
       if (e.easier && !w.main.includes(e.easier)) nid = e.easier;
-      else nid = rankedAlternatives(S.profile, w, id).find((a) => a.level < e.level)?.id || null;
+      else nid = rankedAlternatives(prof(), w, id).find((a) => a.level < e.level)?.id || null;
     } else {
       // Platz der schwereren Übung: erst andere schwere, sonst eine normale Übung (dann mit normaler Zeit)
-      nid = rankedAlternatives(S.profile, w, id).find((a) => !soreHits(a.id, groups))?.id
-        || rankedAlternatives(S.profile, { ...w, hard: null }, id).find((a) => !soreHits(a.id, groups))?.id || null;
+      nid = rankedAlternatives(prof(), w, id).find((a) => !soreHits(a.id, groups))?.id
+        || rankedAlternatives(prof(), { ...w, hard: null }, id).find((a) => !soreHits(a.id, groups))?.id || null;
     }
     if (nid) { replaceEx(w, id, nid); n++; }
   }
@@ -743,7 +771,7 @@ function showSoreFocus(groups, names) {
   let next = null;
   const len = splitFor(effDays(S.profile)).length;
   for (let k = 1; !S.pull && k < len; k++) {
-    const c = buildWorkout(S.profile, a + k, S.adapt, S.seen);
+    const c = buildWorkout(prof(), a + k, S.adapt, S.seen);
     if (soreShare(c, groups) < 0.5) { next = c; break; }
   }
   const canPull = !!next;
@@ -771,14 +799,16 @@ function showTimeAsk(starting = false) {
       <div class="row spread"><h2>Wie viel Zeit hast du?</h2><button class="back" data-act="close" aria-label="Schließen">✕</button></div>
       <p class="muted small">Gilt nur für dieses Workout. Deine übliche Dauer sind ${std} Min.${starting ? ' Ausschalten kannst du diese Frage im Profil.' : ''}</p>
       ${minuteChips(sel)}
+      ${quietRow()}
       <button class="btn" data-act="ok">${sel === cur && starting ? `Los mit ${sel} Min.` : sel === cur ? 'Übernehmen' : `${sel} Min. ansehen`}</button>
     </div>`,
   {
     close: closeModal,
     pick: (v) => { sel = +v; draw(); },
+    quiet: () => { toggleQuiet(); draw(); },
     ok: () => {
       closeModal();
-      if (sel === cur) { if (starting) startWorkout(); return; }
+      if (sel === cur) { if (starting) startWorkout(); else showPreview(); return; }
       setWorkoutMinutes(sel);
       showPreview();
     },
@@ -790,7 +820,7 @@ const otherTime = '<button class="link small" data-act="time" style="color:var(-
 function materialCard(w) {
   const mat = materials(S.profile, w);
   return `<div class="card stack">
-    <div><p class="small muted">Heute trainiert</p><p><b>${trainedMuscles(w).join(' · ')}</b></p></div>
+    <div><p class="small muted">Das trainierst du heute</p><p><b>${trainedMuscles(w).join(' · ')}</b></p></div>
     <div><p class="small muted" style="margin-bottom:4px">Material</p>${mat.length ? `<ul class="tips small">${mat.map((x) => `<li>${x}</li>`).join('')}</ul>` : '<p class="small">Kein Material nötig, nur etwas Platz</p>'}</div>
   </div>`;
 }
@@ -834,8 +864,8 @@ function showPreview(keep = false) {
   const setHead = (b, i) => `<p class="blockhead">Block ${i} · ${b.works.length === 1 ? '1 Satz' : `${b.works.length} Sätze · ${b.setRest} s Satzpause`}</p>`;
   let main = '', sub = '';
   if (w.format === 'circuit') {
-    main = rows(w.blocks[0].idx) + `<p class="small muted">Halbzeit nach Runde ${w.half.set + 1}: 1 Minute Pause.</p>`;
-    sub = `${w.blocks[0].works.length} Runden, ${w.blocks[0].setRest} s Pause dazwischen`;
+    main = rows(w.blocks[0].idx) + (w.half ? `<p class="small muted">Halbzeit nach Runde ${w.half.set + 1}: 1 Minute Pause.</p>` : '');
+    sub = w.blocks[0].works.length > 1 ? `${w.blocks[0].works.length} Runden, ${w.blocks[0].setRest} s Pause dazwischen` : '';
   } else if (w.format === 'split') {
     const G = w.blocks.length / 2;
     main = part('Erste Hälfte') + w.blocks.slice(0, G).map((b, i) => setHead(b, i + 1) + rows(b.idx)).join('')
@@ -864,7 +894,8 @@ function showPreview(keep = false) {
       <div class="card row spread small">
         <span><b>${mins}</b> Min.</span><span><b>${w.main.length}</b> Übungen</span><span><b>${FORMAT_LABEL[w.format]}</b> Format</span><span><b>${w.format === 'pyramid' ? '20–' + Math.max(...w.blocks[0].works) : w.work}/${w.rest}</b> s</span>
       </div>
-      <div class="note small"><b>${describe(w)}.</b> ${FORMAT_INFO[w.format]} Zur Halbzeit gibt es 1 Minute Pause.</div>
+      <div class="note small"><b>${describe(w)}.</b> ${FORMAT_INFO[w.format]}${w.half ? ' Zur Halbzeit gibt es 1 Minute Pause.' : ''}</div>
+      ${quietRow()}
       <section class="stack"><h3>Aufwärmen <span class="muted small">≈ ${Math.round(w.warmup.reduce((a, x) => a + x.secs, 0) / 60)} Min.</span></h3>${warm}</section>
       <section class="stack"><h3>Workout <span class="muted small">${sub}</span></h3>${main}
         <p class="small muted">Mit ⇄ kommt sofort eine ähnliche Übung, nochmal tippen bringt die nächste.</p></section>
@@ -875,6 +906,7 @@ function showPreview(keep = false) {
     back: () => TABS.home(),
     next: () => startFlow(),
     time: () => showTimeAsk(false),
+    quiet: () => { toggleQuiet(); showPreview(true); },
     info: (id) => showExercise(id),
     swap: (id) => { if (swapNext(id)) showPreview(true); },
     strike: (id) => showStrike(id),
@@ -896,7 +928,7 @@ function replaceEx(w, id, nid) {
 function showStrike(id) {
   const w = currentWorkout();
   const e = byId(id);
-  const alt = bestAlternative(S.profile, w, id);
+  const alt = bestAlternative(prof(), w, id);
   openModal(`
     <div class="stack-lg">
       <div class="row spread"><h2>${e.name} rausstreichen</h2><button class="back" data-act="close" aria-label="Schließen">✕</button></div>
@@ -923,7 +955,7 @@ function showStrike(id) {
 function swapNext(id) {
   const w = PL ? PL.w : currentWorkout();
   w.swaps = w.swaps || {};
-  const st = w.swaps[id] || { orig: id, list: rankedAlternatives(S.profile, w, id).map((e) => e.id), pos: -1 };
+  const st = w.swaps[id] || { orig: id, list: rankedAlternatives(prof(), w, id).map((e) => e.id), pos: -1 };
   const cycle = [...st.list, st.orig];
   let nid = null;
   for (let k = 1; k <= cycle.length; k++) {
@@ -955,9 +987,70 @@ function toast(msg) {
 // =====================================================================
 let PL = null;
 
-function startWorkout() {
-  const w = currentWorkout();
-  PL = { w, steps: timeline(w), i: 0, left: 0, paused: false, t0: Date.now() };
+// Laufendes Workout sichern: Wird die App geschlossen, kann man bis zu 2 Stunden später weitermachen
+const RUN = 'homeform.run', RUN_MAX = 2 * 36e5;
+function saveRun() {
+  if (!PL) return;
+  try { localStorage.setItem(RUN, JSON.stringify({ w: PL.w, steps: PL.steps, i: PL.i, left: PL.left, active: PL.active, did: PL.did, ts: Date.now() })); } catch {}
+}
+const clearRun = () => localStorage.removeItem(RUN);
+function openRun() {
+  try {
+    const r = JSON.parse(localStorage.getItem(RUN));
+    if (!r) return null;
+    const age = Date.now() - r.ts;
+    const ok = S.profile && age >= 0 && age < RUN_MAX && r.w.main.every((x) => byId(x)) && r.steps.length && r.steps.every((s) => s.kind !== 'work' || byId(s.id));
+    if (!ok) { clearRun(); return null; }
+    const sum = (l) => l.reduce((a, s) => a + s.secs, 0);
+    const all = sum(r.steps), rest = r.steps[r.i] ? sum(r.steps.slice(r.i)) - r.steps[r.i].secs + r.left : 0;
+    return { ...r, pct: Math.min(100, Math.floor((1 - rest / all) * 100)), min: Math.max(0, Math.ceil(rest / 60)) };
+  } catch { clearRun(); return null; }
+}
+function resumeRun() {
+  const r = openRun();
+  if (!r) return TABS.home();
+  // Dasselbe Objekt wie im Plan, damit ein Tausch auch dort gespeichert wird
+  if (!r.w.custom && r.w.idx === planIdxNow()) S.current = r.w;
+  PL = { w: r.w, steps: r.steps, i: r.i, left: r.left, paused: true, active: r.active || 0, did: r.did || {} };
+  Sound.init();
+  Wake.on();
+  if (!PL.steps[PL.i]) return workoutDone();
+  renderPlayer(); // startet pausiert, damit man sich in Ruhe bereit machen kann
+  startTick();
+}
+const runText = (r) => `${r.w.name} · ${r.pct} % geschafft · noch ${r.min} Min.`;
+const runCard = (r) => (r ? `<div class="note stack" style="gap:8px"><b>Training fortsetzen?</b><span class="small">${runText(r)}</span>
+  <span class="row" style="gap:18px"><button class="link" data-act="resume" style="color:var(--accent)">Fortsetzen →</button><button class="link muted" data-act="drop">Verwerfen</button></span></div>` : '');
+function askResume() {
+  const r = openRun();
+  if (!r) return;
+  openModal(`
+    <div class="stack-lg">
+      <div class="row spread"><h2>Training fortsetzen?</h2><button class="back" data-act="close" aria-label="Schließen">✕</button></div>
+      <p class="muted">${runText(r)}</p>
+      <div class="progress"><i style="width:${r.pct}%"></i></div>
+      <div class="stack"><button class="btn" data-act="go">Fortsetzen</button><button class="btn ghost" data-act="again">Neu starten</button></div>
+    </div>`,
+  {
+    close: closeModal,
+    go: () => { closeModal(); resumeRun(); },
+    again: () => {
+      closeModal(); clearRun(); TABS.home();
+      const c = r.w.custom && S.custom.find((x) => x.id === r.w.custom);
+      if (c) startCustom(c); else startFlow();
+    },
+  });
+}
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') saveRun(); });
+window.addEventListener('pagehide', saveRun);
+
+// Als gemacht zählt eine Übung erst, wenn mindestens die Hälfte der Zeit gelaufen ist ('~' = Aufwärmen/Dehnen)
+function markDone(st, left = 0) {
+  if (st && st.kind === 'work' && left <= st.secs / 2) PL.did[(st.phase === 'main' ? '' : '~') + st.id] = 1;
+}
+
+function startWorkout(w = currentWorkout()) {
+  PL = { w, steps: timeline(w), i: 0, left: 0, paused: false, active: 0, did: {} };
   Sound.init();
   Wake.on();
   playerStep(0);
@@ -966,8 +1059,9 @@ function startWorkout() {
 function playerStep(i) {
   PL.i = i;
   const st = PL.steps[i];
+  PL.left = st ? st.secs : 0;
+  saveRun();
   if (!st) return workoutDone();
-  PL.left = st.secs;
   renderPlayer();
   if (st.kind === 'work') Sound.go();
   startTick();
@@ -1022,6 +1116,8 @@ function startTick() {
     if (PL.paused) return;
     const st = PL.steps[PL.i];
     PL.left -= dt;
+    PL.active += dt; // reine Trainingszeit, ohne Pause-Knopf
+    if (now - (PL.saved || 0) > 5000) { PL.saved = now; saveRun(); }
     const s = Math.max(0, Math.ceil(PL.left));
     const num = $('#tnum');
     if (num) num.textContent = s;
@@ -1036,7 +1132,8 @@ function startTick() {
       // War die App im Hintergrund (z. B. Musik-App), kann mehr Zeit vergangen sein als der Schritt hatte:
       // ganze verpasste Schritte überspringen und den Rest vom nächsten abziehen.
       let over = -PL.left, i = PL.i + 1;
-      while (PL.steps[i] && over >= PL.steps[i].secs) { over -= PL.steps[i].secs; i++; }
+      markDone(st);
+      while (PL.steps[i] && over >= PL.steps[i].secs) { markDone(PL.steps[i]); over -= PL.steps[i].secs; i++; }
       playerStep(i);
       if (PL && PL.steps[i] && over > 0.2) { PL.left -= over; renderPlayer(); startTick(); }
     }
@@ -1117,7 +1214,7 @@ function renderPlayer() {
     </div>`,
   {
     close: () => {
-      if (confirm('Workout beenden? Dieses Workout wird nicht gespeichert.')) { stopTimer(); Wake.off(); PL = null; TABS.home(); }
+      if (confirm('Workout beenden? Du kannst es bis zu 2 Stunden lang fortsetzen.')) { saveRun(); stopTimer(); Wake.off(); PL = null; TABS.home(); }
     },
     pause: () => {
       PL.paused = !PL.paused;
@@ -1125,6 +1222,7 @@ function renderPlayer() {
       const b = $('[data-act=pause]');
       b.textContent = PL.paused ? '▶' : '⏸';
       b.setAttribute('aria-label', PL.paused ? 'Weiter' : 'Pause');
+      saveRun();
     },
     prev: () => {
       const i = Math.max(0, PL.i - (PL.steps[PL.i].secs - PL.left < 2 && PL.i > 0 ? 1 : 0));
@@ -1132,7 +1230,7 @@ function renderPlayer() {
       if (i < PL.i) PL.steps = retimeline(PL.w, PL.steps, i);
       playerStep(i);
     },
-    skip: () => playerStep(PL.i + 1),
+    skip: () => { markDone(PL.steps[PL.i], PL.left); playerStep(PL.i + 1); },
     // Schon warm (z. B. nach einem Spaziergang): direkt zum „Gleich geht’s los“ vor dem Hauptteil
     nowarm: () => playerStep(PL.steps.findIndex((s) => s.phase !== 'warmup')),
     // Mehr Erholung: Pause um 15 s verlängern (der Schritt wird dafür länger, damit Ring und Fortschritt stimmen)
@@ -1168,36 +1266,48 @@ function workoutDone() {
   Wake.off();
   Sound.done();
   const { w } = PL;
-  const secs = Math.round((Date.now() - PL.t0) / 1000);
+  const secs = Math.round(PL.active);
+  const did = Object.keys(PL.did);
+  const nDone = w.main.filter((id) => PL.did[id]).length;
+  const entry = { date: today(), ts: Date.now(), idx: w.custom ? null : w.idx, name: w.name, secs, ex: did.filter((k) => k[0] !== '~'), ...(w.custom ? { custom: true } : {}) };
+  // Nur wirklich gemachte Übungen gelten als „dran gewesen“. Ein eigenes Workout zählt wie das Workout vor dem nächsten Plan-Tag.
+  const seenAt = w.custom ? planIdxNow() - 1 : w.idx;
+  const seen = { ...S.seen };
+  did.forEach((k) => { seen[k] = Math.max(seen[k] ?? -1, seenAt); });
+  const won = newBadges({ ...S, history: [...S.history, entry], seen });
+  if (won.length) confetti();
   let fb = null;
   const draw = () => render(`
     <div class="stack-lg" style="padding-top:24px;text-align:center">
       <div style="font-size:64px">🏆</div>
       <div class="stack"><h1>Geschafft!</h1><p class="muted">${w.name} ist erledigt.</p></div>
       <div class="card row spread small" style="text-align:left">
-        <span><b>${mmss(secs)}</b><br>Dauer</span><span><b>${w.main.length}</b><br>Übungen</span><span><b>${FORMAT_LABEL[w.format]}</b><br>Format</span>
+        <span><b>${mmss(secs)}</b><br>Dauer</span><span><b>${nDone < w.main.length ? `${nDone}/${w.main.length}` : nDone}</b><br>Übungen</span><span><b>${FORMAT_LABEL[w.format]}</b><br>Format</span>
       </div>
+      ${won.length ? `<div class="card stack"><p class="accent"><b>${won.length === 1 ? 'Neuer Erfolg!' : 'Neue Erfolge!'}</b></p><div class="badges">${won.map(badge).join('')}</div></div>` : ''}
+      ${nDone < w.main.length ? '<p class="small muted">Übersprungene Übungen kommen bald wieder dran.</p>' : ''}
       <div class="stack" style="text-align:left"><h3>Wie war das Workout?</h3>
         <div class="seg">${Object.entries(FEEDBACK).map(([k, t]) => `<button class="chip ${fb === k ? 'on' : ''}" data-act="fb" data-v="${k}">${t}</button>`).join('')}</div>
-        <p class="small muted">Zu leicht oder zu schwer? HomeForm passt Takt, Gewichte und nach zweimal gleichem Feedback auch die Übungen an.</p>
+        ${w.custom ? '' : `<p class="small muted">Zu leicht oder zu schwer? HomeForm passt Takt, Gewichte und nach zweimal gleichem Feedback auch die Übungen an.</p>`}
       </div>
     </div>
     ${footer('Speichern', !!fb)}`,
   {
     fb: (v) => { fb = v; draw(); },
     next: () => {
-      S.history.push({ date: today(), ts: Date.now(), idx: w.idx, name: w.name, secs, feedback: fb });
+      S.history.push({ ...entry, feedback: fb });
+      S.seen = seen;
+      clearRun();
+      if (w.custom) { award(); save(); PL = null; TABS.home(); return; } // der Plan wartet, kein Einfluss auf Takt und Stufe
       if (S.pull && S.pull.at !== undefined && w.idx === S.pull.to) { S.planIdx = S.pull.at; S.pull = { skip: S.pull.to }; }
       else {
         S.planIdx = w.idx + 1;
         if (S.pull && S.pull.skip === S.planIdx) S.planIdx++;
         if (S.pull && S.pull.skip !== undefined && S.planIdx > S.pull.skip) S.pull = null;
       }
-      // Merken, wann jede Übung zuletzt dran war (damit über die Zeit alle Übungen vorkommen)
-      w.main.forEach((id) => { S.seen[id] = w.idx; });
-      [...w.warmup, ...w.cooldown].forEach((x) => { S.seen['~' + x.id] = w.idx; });
       applyFeedback(S, w, fb);
       S.current = null;
+      award();
       save();
       PL = null;
       TABS.home();
@@ -1224,10 +1334,12 @@ const TABS = {
     const title = done >= goal && goal > 0 ? 'Wochenziel erreicht! 🎉'
       : skipToday ? 'Heute gesperrt' : restDay ? 'Heute ist Ruhetag' : 'Heute dran';
     const upcoming = S.skips.filter((x) => x.date >= t);
+    const run = openRun();
     render(`
       <div class="stack-lg">
         <div><p class="muted">${new Date().toLocaleDateString(LOCALE, { weekday: 'long', day: 'numeric', month: 'long' })}</p><h1>${title}</h1>
           ${skipToday || restDay ? `<p class="small muted" style="margin-top:4px">Du kannst trotzdem trainieren. Das nächste Workout wartet hier auf dich.</p>` : ''}</div>
+        ${runCard(run)}
         <div class="card stack">
           ${fig(w.main[0])}
           <div class="row spread"><h2>${w.name}</h2><span class="tag acc">${LEVELS[p.level]}</span></div>
@@ -1246,6 +1358,7 @@ const TABS = {
         </div>
         <div class="card stack">
           <div class="row spread"><h3>Tage sperren</h3><span class="tag ${S.jokers.balance ? 'acc' : ''}">🃏 ${S.jokers.balance} Joker</span></div>
+          ${S.settings.jokerInfo ? '' : `<div class="note stack" style="gap:8px"><b>Was sind Joker?</b><span class="small">Freie Tage ohne Nachteil: Setzt du einen Joker, sinkt dein Wochenziel um eins und dein Streak bleibt. Jeden Monat bekommst du ${JOKER_MONTH} neue, sammeln kannst du bis zu ${JOKER_MAX}.</span><button class="link" data-act="jokerok" style="color:var(--accent)">Verstanden</button></div>`}
           <p class="small muted">Du kannst an einem Tag nicht, z. B. an Weihnachten? Sperr ihn. Jeder gesperrte Tag kostet einen Joker und senkt dein Wochenziel, dein Streak bleibt. Deine festen Ruhetage kosten nichts.</p>
           ${upcoming.length ? `<div class="chips">${upcoming.map((x) => `<span class="tag ${x.joker ? 'acc' : ''}">${dateOf(x.date).toLocaleDateString(LOCALE, { weekday: 'short', day: 'numeric', month: 'short' })}${x.joker ? ' 🃏' : ''}</span>`).join('')}</div>` : ''}
           <button class="btn ghost" data-act="block">Tage sperren oder freigeben</button>
@@ -1254,7 +1367,7 @@ const TABS = {
           <p class="small muted">${splitName(eff)}. Die Workouts laufen der Reihe nach. Verpasst du einen Tag, rutscht das Workout einfach nach.</p>
           <div class="splitlist">${seq.map((s, i) => `<span class="tag ${i === pos ? 'acc' : ''}">${i + 1}. ${s}</span>`).join('')}</div>
         </div>
-      </div>`, { retest: startRetest, progress: showProgress, start: () => startFlow(), preview: showPreview, time: () => showTimeAsk(false), block: () => showBlock() }, { tab: 'home' });
+      </div>`, { retest: startRetest, progress: () => showProgress(), resume: resumeRun, drop: () => { clearRun(); TABS.home(); }, jokerok: () => { S.settings.jokerInfo = true; save(); const y = scrollY; TABS.home(); window.scrollTo(0, y); }, start: () => startFlow(), preview: showPreview, time: () => showTimeAsk(false), block: () => showBlock() }, { tab: 'home' });
   },
 
   library(filter = LIB.f, keep = false) {
@@ -1276,14 +1389,14 @@ const TABS = {
       <div class="stack-lg">
         <div class="stack"><h1>Übungen</h1><p class="muted small">${EXERCISES.length} Übungen, alle animiert. Tipp eine Übung an, um sie aus allen Winkeln zu sehen.</p></div>
         <div class="searchbox"><input id="libq" type="text" inputmode="search" enterkeyhint="search" placeholder="Übung suchen" aria-label="Übung suchen" maxlength="40" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"><button id="libx" data-act="clearq" aria-label="Suche löschen" hidden>✕</button></div>
-        <div class="stack-lg" id="libfilter"><div class="chips">${f('all', 'Alle')}${f('fav', '♥ Favoriten')}${f('warmup', 'Aufwärmen')}${f('main', 'Workout')}${f('cooldown', 'Dehnen')}${f('db', 'Kurzhanteln')}${f('bar', 'Stange')}${f('box', 'Kiste')}</div>
+        <div class="stack-lg" id="libfilter">${customCard()}<div class="chips">${f('all', 'Alle')}${f('fav', '♥ Favoriten')}${f('warmup', 'Aufwärmen')}${f('main', 'Workout')}${f('cooldown', 'Dehnen')}${f('db', 'Kurzhanteln')}${f('bar', 'Stange')}${f('box', 'Kiste')}</div>
         <select class="sel wide" data-chg="muscle" aria-label="Nach Muskel filtern">
           <option value="">Alle Muskeln</option>${MUSCLE_GROUPS.map((g) => `<option value="${g}" ${m === g ? 'selected' : ''}>${g}</option>`).join('')}
         </select></div>
         <p class="small muted" id="libinfo"></p>
         <div class="grid" id="libgrid"></div>
       </div>`,
-    { filter: (v) => { LIB.q = ''; TABS.library(v); }, muscle: (_, v) => { LIB.q = ''; LIB.m = v; TABS.library(); }, clearq: () => { inp.value = ''; LIB.q = ''; show(); inp.focus(); }, open: (v) => showExercise(v), fav: (v) => { toggleFav(v); TABS.library(filter, true); } }, { tab: 'library', keepScroll: keep || filter !== 'all' || !!m });
+    { filter: (v) => { LIB.q = ''; TABS.library(v); }, muscle: (_, v) => { LIB.q = ''; LIB.m = v; TABS.library(); }, newc: () => showBuilder(), editc: (v) => showBuilder(S.custom.find((c) => c.id === v)), playc: (v) => startCustom(S.custom.find((c) => c.id === v)), clearq: () => { inp.value = ''; LIB.q = ''; show(); inp.focus(); }, open: (v) => showExercise(v), fav: (v) => { toggleFav(v); TABS.library(filter, true); } }, { tab: 'library', keepScroll: keep || filter !== 'all' || !!m });
 
     // Suche nach dem Namen, immer durch alle Übungen. Beim Tippen wird nur die Liste angepasst, nicht die Seite:
     // sonst verliert das Feld den Fokus und am Handy geht die Tastatur zu.
@@ -1325,10 +1438,9 @@ const TABS = {
     show();
   },
 
-  profile(fresh = false) {
-    const p = S.profile;
-    const eff = effDays(p);
-    const [w, r] = TAKT[p.level];
+  // Fortschritt: Zahlen, Kalender, Erfolge, Kurven, Verlauf. fresh = gerade einen Test gemacht
+  progress(fresh = false, keep = false) {
+    if (!keep) CAL = null;
     const hist = S.tests.map((t, i) => {
       const prev = S.tests[i - 1];
       // || {}: alte oder beschädigte Sicherungen ohne Ergebnisse dürfen das Profil nicht lahmlegen
@@ -1338,9 +1450,30 @@ const TABS = {
       }).join(' · ');
       return `<div class="stat"><span>${fmtDate(t.date)}</span><span class="small" style="text-align:right">${res} · <span class="lvl lvl${t.level}">${LEVELS[t.level] ?? ''}</span></span></div>`;
     }).reverse().join('');
-    const ad = adaptText(S.adapt);
     const wo = S.history.slice(-8).reverse().map((h) => `
       <div class="stat"><span>${fmtDate(h.date)} · ${h.name}</span><span class="small muted">${mmss(h.secs)}${h.feedback ? ' · ' + FEEDBACK[h.feedback] : ''}</span></div>`).join('') || '<p class="small muted">Noch keine Workouts.</p>';
+    render(`
+      <div class="stack-lg">
+        <h1>Fortschritt</h1>
+        ${progressCard(fresh)}
+        ${calendarCard()}
+        ${badgeCard()}
+        <div class="card stack"><h3>Letzte Workouts</h3><div>${wo}</div>
+          ${S.history.length ? '<button class="btn ghost" data-act="history">Ganzen Verlauf ansehen</button>' : ''}</div>
+        <div class="card stack"><h3>Testergebnisse</h3><div>${hist || '<p class="small muted">Noch kein Test.</p>'}</div>
+          <button class="btn ghost" data-act="retest">${hist ? 'Test wiederholen' : 'Fitnesstest machen'}</button></div>
+      </div>`,
+    {
+      retest: startRetest, history: showHistory, tip: (v) => toast(v), day: showDay,
+      month: (v) => { CAL = v; TABS.progress(false, true); },
+    }, { tab: 'progress', keepScroll: keep });
+  },
+
+  profile() {
+    const p = S.profile;
+    const eff = effDays(p);
+    const [w, r] = TAKT[p.level];
+    const ad = adaptText(S.adapt);
     const sw = (k, label) => `<div class="toggle"><span>${label}</span><button class="switch ${S.settings[k] ? 'on' : ''}" data-act="set" data-v="${k}" aria-label="${label}"></button></div>`;
     render(`
       <div class="stack-lg">
@@ -1359,12 +1492,8 @@ const TABS = {
         </div>
         <div class="card stack"><h3>Anpassung durch dein Feedback</h3>
           ${ad.length ? `<ul class="tips">${ad.map((x) => `<li>${x}</li>`).join('')}</ul><button class="btn ghost" data-act="unadapt">Anpassung zurücksetzen</button>` : '<p class="small muted">Noch keine. Bewerte nach dem Workout mit „zu leicht“ oder „zu schwer“, dann passt HomeForm Takt, Gewichte und Übungen an.</p>'}</div>
-        ${progressCard(fresh)}
-        <div class="card stack"><h3>Letzte Workouts</h3><div>${wo}</div>
-          ${S.history.length ? '<button class="btn ghost" data-act="history">Ganzen Verlauf ansehen</button>' : ''}</div>
-        <div class="card stack"><h3>Testergebnisse</h3><div>${hist}</div>
-          <button class="btn ghost" data-act="retest">Test wiederholen</button></div>
         <div class="card stack"><h3>Sprache</h3><div class="seg">${Object.entries(LANGS).map(([k, n]) => `<button class="chip ${LANG === k ? 'on' : ''}" data-act="lang" data-v="${k}">${n}</button>`).join('')}</div></div>
+        <div class="card"><div class="toggle"><span>🤫 Leises Training<br><span class="small muted">Keine Sprünge, kein Laufen auf der Stelle</span></span><button class="switch ${p.quiet ? 'on' : ''}" data-act="quiet" aria-label="Leises Training"></button></div></div>
         <div class="card">${sw('sound', 'Pieptöne')}${sw('vibrate', 'Vibration')}${sw('askTime', 'Vor dem Start nach der Dauer fragen')}${sw('askSore', 'Vor dem Start nach Muskelkater fragen')}
           ${S.settings.sound ? `<div class="stack" style="margin-top:8px"><div class="row spread small"><span>Lautstärke</span><b id="volv">${S.settings.volume} %</b></div>
             <input type="range" class="range" min="10" max="100" step="10" value="${S.settings.volume}" data-chg="vol" aria-label="Lautstärke"></div>` : ''}
@@ -1380,17 +1509,15 @@ const TABS = {
           <button class="btn danger" data-act="reset">Alle Daten löschen</button>
         </div>
         <p class="small muted" style="text-align:center">${DISCLAIMER}</p>
-        <p class="small muted" style="text-align:center">HomeForm · Version 1.3 · © 2026 deichel-pixel</p>
+        <p class="small muted" style="text-align:center">HomeForm · Version 1.4 · © 2026 deichel-pixel</p>
       </div>`,
     {
-      retest: startRetest,
+      quiet: () => { p.quiet = !p.quiet; save(); const y = scrollY; TABS.profile(); window.scrollTo(0, y); },
       equip: showEquipEdit,
       week: showWeekEdit,
       sound: () => Sound.done(),
       lang: setLang,
       vol: (_, v) => { S.settings.volume = +v; save(); const e = document.getElementById('volv'); if (e) e.textContent = v + ' %'; Sound.go(); },
-      history: showHistory,
-      tip: (v) => toast(v),
       allow: (x) => { p.excluded = p.excluded.filter((y) => y !== x); save(); TABS.profile(); },
       export: exportData,
       import: importData,
@@ -1399,7 +1526,7 @@ const TABS = {
       redo: () => { if (confirm('Plan neu einrichten? Deine Testergebnisse und Workouts bleiben gespeichert.')) startOnboarding(); },
       reset: () => {
         if (confirm('Wirklich alle Daten löschen? Das kann nicht rückgängig gemacht werden.')) {
-          localStorage.removeItem(KEY); location.reload();
+          PL = null; clearRun(); localStorage.removeItem(KEY); location.reload();
         }
       },
     }, { tab: 'profile' });
@@ -1420,7 +1547,7 @@ function showEquipEdit() {
   {
     ...equipActions(E, () => draw()),
     back: () => TABS.profile(),
-    next: () => { Object.assign(p, E); S.current = null; save(); TABS.profile(); },
+    next: () => { Object.assign(p, E); S.current = null; clearRun(); save(); TABS.profile(); },
   }, { keepScroll: keep });
   draw(false);
 }
@@ -1457,8 +1584,9 @@ function showWeekEdit() {
         const before = splitFor(effDays(p)).join();
         Object.assign(p, E);
         const seq = splitFor(effDays(p));
-        if (seq.join() !== before) { S.planIdx = continueIdx(S.planIdx, S.history[S.history.length - 1]?.name, seq); S.pull = null; }
+        if (seq.join() !== before) { S.planIdx = continueIdx(S.planIdx, S.history.filter((h) => !h.custom).pop()?.name, seq); S.pull = null; }
         S.current = null;
+        clearRun();
         save();
         TABS.profile();
       },
@@ -1512,16 +1640,14 @@ function testReminder(days) {
     ${vals ? `<span class="small">Zuletzt: ${vals}. Schaffst du mehr?</span>` : ''}
     <span class="row" style="gap:14px;flex-wrap:wrap"><button class="link" data-act="retest" style="color:var(--accent)">Jetzt testen →</button>${S.tests.length ? '<button class="link" data-act="progress" style="color:var(--accent)">Fortschritt ansehen</button>' : ''}</span></div>`;
 }
-// Profil öffnen und zur Fortschritts-Karte springen; nach einem neuen Test die neuen Punkte hervorheben
+// Menüpunkt „Fortschritt“ öffnen; nach einem neuen Test die neuen Punkte hervorheben
 function showProgress(fresh = false) {
-  TABS.profile(fresh);
-  const c = document.getElementById('progress');
-  if (!c) return;
-  c.scrollIntoView({ block: 'start', behavior: fresh ? 'auto' : 'smooth' });
+  TABS.progress(fresh);
+  if (fresh) document.getElementById('progress')?.scrollIntoView({ block: 'start' });
   if (fresh) toast('Test gespeichert, hier ist dein Fortschritt');
 }
 function progressCard(fresh = false) {
-  if (!S.history.length && !S.tests.length) return '';
+  if (!S.history.length && !S.tests.length) return '<div class="note plain">Nach deinem ersten Workout siehst du hier, was du geschafft hast.</div>';
   const dm = (x) => x.toLocaleDateString(LOCALE, { day: 'numeric', month: 'numeric' });
   const wl = weeks(S).slice(0, 8).reverse();
   const bars = wl.map((w) => {
@@ -1541,10 +1667,168 @@ function progressCard(fresh = false) {
     const delta = fresh && d ? ` <span class="${d > 0 ? 'up' : 'down'}">${d > 0 ? '+' : ''}${d}</span>` : '';
     return `<div class="stack" style="gap:2px"><p class="small"><b>${TESTS[k].title}</b> <span class="muted">(${TESTS[k].unit})</span>${delta}</p>${testLine(pts, fresh)}</div>`;
   }).join('');
-  return `<div class="card stack" id="progress"><h3>Fortschritt</h3>${tiles}
+  return `<div class="card stack" id="progress">${tiles}
     ${S.history.length ? `<div class="stack" style="gap:2px"><p class="small"><b>Workouts pro Woche</b> <span class="muted">· Strich = Wochenziel, orange = geschafft</span></p>${weekBars(bars)}</div>` : ''}
     ${tests}
     <p class="small muted">Tipp auf einen Balken oder Punkt für die genauen Werte.</p></div>`;
+}
+
+// ---------- Kalender ----------
+let CAL = null; // gezeigter Monat 'JJJJ-MM', null = aktueller
+function calendarCard() {
+  const cur = today().slice(0, 7), ym = CAL || cur;
+  const [y, m] = ym.split('-').map(Number);
+  const shift = (n) => isoOf(new Date(y, m - 1 + n, 1, 12)).slice(0, 7);
+  const first = [S.profile.created || today(), ...S.history.map((h) => h.date)].sort()[0].slice(0, 7);
+  const last = [cur, ...S.skips.map((s) => s.date.slice(0, 7))].sort().pop();
+  const days = new Date(y, m, 0).getDate(), lead = (new Date(y, m - 1, 1).getDay() + 6) % 7;
+  const cells = Array(lead).fill('<span></span>');
+  for (let d = 1; d <= days; d++) {
+    const iso = `${ym}-${String(d).padStart(2, '0')}`;
+    const done = S.history.some((h) => h.date === iso), skip = skipOf(S, iso), rest = isFixedBlocked(S.profile, iso);
+    const cls = done ? 'done' : skip ? 'joker' : rest ? 'rest' : '';
+    const what = done ? 'geschafft' : skip ? (skip.joker ? 'Joker' : 'gesperrt') : rest ? 'Ruhetag' : '';
+    cells.push(`<button class="${cls}${iso === today() ? ' now' : ''}" ${what ? `data-act="day" data-v="${iso}"` : 'disabled'}><span>${d}</span>${what ? `<span class="sr">${what}</span>` : ''}</button>`);
+  }
+  const n = S.history.filter((h) => h.date.startsWith(ym)).length;
+  return `<div class="card stack">
+    <div class="row spread"><button class="back sm" data-act="month" data-v="${shift(-1)}" aria-label="Voriger Monat" ${ym <= first ? 'disabled' : ''}>‹</button>
+      <h3>${new Date(y, m - 1, 1).toLocaleDateString(LOCALE, { month: 'long', year: 'numeric' })}</h3>
+      <button class="back sm" data-act="month" data-v="${shift(1)}" aria-label="Nächster Monat" ${ym >= last ? 'disabled' : ''}>›</button></div>
+    <div class="cal">${WEEKDAYS.map((d) => `<b>${d}</b>`).join('')}${cells.join('')}</div>
+    <div class="legend small muted"><span><i class="done"></i>geschafft</span><span><i class="joker"></i>Joker</span><span><i class="rest"></i>Ruhetag</span></div>
+    <p class="small muted">${n === 1 ? '1 Workout in diesem Monat.' : `${n} Workouts in diesem Monat.`}</p></div>`;
+}
+function showDay(iso) {
+  const list = S.history.filter((h) => h.date === iso);
+  if (!list.length) {
+    const s = skipOf(S, iso);
+    return toast(s ? (s.joker ? 'Joker eingesetzt: Wochenziel um 1 gesenkt.' : 'Gesperrter Tag ohne Joker.') : 'Fester Ruhetag.');
+  }
+  openModal(`
+    <div class="stack-lg">
+      <div class="row spread"><h2>${dateOf(iso).toLocaleDateString(LOCALE, { weekday: 'long', day: 'numeric', month: 'long' })}</h2><button class="back" data-act="close" aria-label="Schließen">✕</button></div>
+      ${list.map((h) => `<div class="card stack"><div class="row spread"><h3>${h.name}</h3><b>${mmss(h.secs)}</b></div>
+        ${h.feedback ? `<p class="small muted">${FEEDBACK[h.feedback] || ''}</p>` : ''}
+        ${Array.isArray(h.ex) ? `<ul class="tips small">${h.ex.filter((x) => byId(x)).map((x) => `<li>${byId(x).name}</li>`).join('') || '<li>Keine Übung ganz gemacht</li>'}</ul>` : '<p class="small muted">Bei älteren Workouts wurden die Übungen noch nicht gespeichert.</p>'}</div>`).join('')}
+    </div>`, { close: closeModal });
+}
+
+// ---------- Erfolge ----------
+const badge = (b) => `<div class="badge"><span>${b.ic}</span><b>${b.t}</b></div>`;
+// Neue Erfolge eintragen und zurückgeben
+function award() {
+  const n = newBadges(S);
+  if (n.length) S.badges = { ...(S.badges || {}), ...Object.fromEntries(n.map((b) => [b.id, today()])) };
+  return n;
+}
+function badgeCard() {
+  const have = BADGES.filter((b) => (S.badges || {})[b.id]), open = BADGES.length - have.length;
+  return `<div class="card stack"><h3>Erfolge</h3>
+    ${have.length ? `<div class="badges">${have.map(badge).join('')}</div>` : ''}
+    <p class="small muted">${!open ? 'Du hast alle Erfolge!' : open === 1 ? 'Noch 1 Erfolg wartet auf dich.' : `Noch ${open} Erfolge warten auf dich.`}</p></div>`;
+}
+function confetti() {
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const c = document.createElement('div'), col = ['#ff7a1a', '#3ecf8e', '#ffd166', '#5aa9ff', '#ff5a7a'];
+  c.className = 'confetti';
+  c.innerHTML = Array.from({ length: 60 }, (_, i) => `<i style="left:${Math.random() * 100}%;background:${col[i % 5]};animation-delay:${(Math.random() * 0.6).toFixed(2)}s;--x:${Math.round(Math.random() * 160 - 80)}px"></i>`).join('');
+  document.body.appendChild(c);
+  setTimeout(() => c.remove(), 3200);
+}
+
+// ---------- Eigene Workouts ----------
+const customW = (c) => buildCustom(prof(), c, S.adapt, S.seen, S.history.length);
+const nEx = (n) => (n === 1 ? '1 Übung' : `${n} Übungen`), nRounds = (n) => (n === 1 ? '1 Runde' : `${n} Runden`);
+function customCard() {
+  return `<div class="card stack"><div class="row spread"><h3>Eigene Workouts</h3><button class="link" data-act="newc" style="color:var(--accent)">+ Neu</button></div>
+    ${S.custom.map((c) => `<div class="exrow"><button class="exrow-main" data-act="editc" data-v="${c.id}">${fig(c.ex[0], 'mini')}<span><span class="t">${c.name}</span><span class="d">${nEx(c.ex.length)} · ${nRounds(c.rounds)} · ${Math.round(totalSecs(customW(c)) / 60)} Min.</span></span></button>
+      <button class="swapbtn play" data-act="playc" data-v="${c.id}" aria-label="Workout starten">▶</button></div>`).join('')
+      || '<p class="small muted">Stell dir aus den Übungen dein eigenes Training zusammen. Es zählt fürs Wochenziel, dein Plan wartet solange.</p>'}</div>`;
+}
+const startCustom = (c) => { if (c) startWorkout(customW(c)); };
+const CUSTOM_MAX = 12;
+function showBuilder(c) {
+  const B = c ? { ...c, ex: [...c.ex] } : { id: null, name: '', ex: [], rounds: 3, work: 40, warm: true, cool: true };
+  // Der Name landet später in HTML: Zeichen, die dort etwas bedeuten, fliegen raus
+  const clean = (s) => s.replace(/[<>"'`&]/g, '').trim().slice(0, 40);
+  const store = () => {
+    B.name = clean(B.name) || 'Mein Workout';
+    if (!B.id) { B.id = 'c' + Date.now(); S.custom.push(B); } else S.custom = S.custom.map((x) => (x.id === B.id ? B : x));
+    save();
+    return B;
+  };
+  const draw = (keep = true) => {
+    render(`
+    <div class="obhead"><button class="back" data-act="back" aria-label="Zurück">‹</button><span class="muted small">Eigene Workouts</span></div>
+    <div class="stack-lg">
+      <div class="stack"><h2>${c ? 'Workout bearbeiten' : 'Neues Workout'}</h2>
+        <div class="searchbox"><input id="cname" type="text" maxlength="40" placeholder="Name, z. B. Morgenrunde" aria-label="Name des Workouts" autocomplete="off"></div></div>
+      <div class="stack"><div class="row spread"><h3>Übungen</h3><span class="small muted">${B.ex.length} von ${CUSTOM_MAX}</span></div>
+        ${B.ex.map((id, i) => `<div class="exrow"><button class="exrow-main" data-act="info" data-v="${id}">${fig(id, 'mini')}<span><span class="t">${byId(id).name}</span><span class="d">${byId(id).muscles.slice(0, 2).join(', ')}</span></span></button>
+          <button class="swapbtn" data-act="up" data-v="${i}" aria-label="Nach oben" ${i ? '' : 'disabled'}>↑</button><button class="swapbtn" data-act="out" data-v="${i}" aria-label="Entfernen">✕</button></div>`).join('')}
+        <button class="btn ghost" data-act="add">+ Übungen auswählen</button></div>
+      <div class="stack"><h3>Runden</h3><div class="stepper"><button data-act="dec" aria-label="Weniger">−</button><div class="val">${B.rounds}</div><button data-act="inc" aria-label="Mehr">+</button></div></div>
+      <div class="stack"><h3>Zeit pro Übung</h3><div class="seg">${[20, 30, 40, 45, 60].map((s) => `<button class="chip ${B.work === s ? 'on' : ''}" data-act="work" data-v="${s}">${s} s</button>`).join('')}</div></div>
+      <div class="card"><div class="toggle"><span>Aufwärmen, 3 Min.</span><button class="switch ${B.warm ? 'on' : ''}" data-act="flip" data-v="warm" aria-label="Aufwärmen"></button></div>
+        <div class="toggle"><span>Dehnen, 3 Min.</span><button class="switch ${B.cool ? 'on' : ''}" data-act="flip" data-v="cool" aria-label="Dehnen"></button></div></div>
+      ${B.ex.length ? `<p class="muted">Dauer: etwa ${Math.max(1, Math.round(totalSecs(customW(B)) / 60))} Min.</p>
+      <p class="small muted">Die Pausen setzt HomeForm passend zu deinem Level.</p>
+      <button class="btn ghost" data-act="play">Speichern und starten</button>` : ''}
+      ${c ? '<button class="btn danger" data-act="del">Workout löschen</button>' : ''}
+    </div>
+    ${footer('Speichern', B.ex.length > 0)}`,
+    {
+      back: () => TABS.library(),
+      info: (id) => showExercise(id),
+      up: (i) => { i = +i; [B.ex[i - 1], B.ex[i]] = [B.ex[i], B.ex[i - 1]]; draw(); },
+      out: (i) => { B.ex.splice(+i, 1); draw(); },
+      dec: () => { B.rounds = Math.max(1, B.rounds - 1); draw(); },
+      inc: () => { B.rounds = Math.min(8, B.rounds + 1); draw(); },
+      work: (v) => { B.work = +v; draw(); },
+      flip: (k) => { B[k] = !B[k]; draw(); },
+      add: () => pickExercises(B.ex, draw),
+      next: () => { store(); TABS.library(); toast('Workout gespeichert'); },
+      play: () => startCustom(store()),
+      del: () => { if (confirm('Dieses Workout löschen?')) { S.custom = S.custom.filter((x) => x.id !== B.id); save(); TABS.library(); } },
+    }, { keepScroll: keep });
+    const n = $('#cname');
+    n.value = B.name;
+    n.addEventListener('input', () => { B.name = n.value; });
+  };
+  draw(false);
+}
+// Auswahl-Fenster: alle Kraft- und Cardio-Übungen, die mit dem eigenen Material gehen. list wird direkt geändert.
+function pickExercises(list, done) {
+  const all = available({ ...S.profile, level: 2, issues: [], excluded: [] }, 1).filter((e) => e.cats.length);
+  const hurts = (e) => e.stress.filter((s) => S.profile.issues.includes(s)).map((s) => ISSUES[s]);
+  const mark = (b, id) => { const on = list.includes(id); b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); b.querySelector('.ck').textContent = on ? '✓' : '+'; };
+  const count = () => { $('#pickok').textContent = list.length ? `Fertig (${list.length})` : 'Fertig'; };
+  const close = () => { closeModal(); done(); };
+  openModal(`
+    <div class="stack-lg">
+      <div class="row spread"><h2>Übungen auswählen</h2><button class="back" data-act="close" aria-label="Schließen">✕</button></div>
+      <div class="searchbox"><input id="pickq" type="text" inputmode="search" enterkeyhint="search" placeholder="Übung suchen" aria-label="Übung suchen" maxlength="40" autocomplete="off" autocorrect="off" spellcheck="false"></div>
+      <div class="picklist">${all.map((e) => `<button class="pickrow" data-act="tog" data-v="${e.id}">${fig(e.id, 'mini')}<span><span class="t">${e.name}</span><span class="d">${e.muscles.slice(0, 2).join(', ')}</span>${hurts(e).length ? `<span class="d warn">belastet: ${hurts(e).join(', ')}</span>` : ''}</span><i class="ck">+</i></button>`).join('')}</div>
+      <button class="btn pickok" id="pickok" data-act="close"></button>
+    </div>`,
+  {
+    close,
+    tog: (id, b) => {
+      const i = list.indexOf(id);
+      if (i >= 0) list.splice(i, 1);
+      else if (list.length >= CUSTOM_MAX) return toast(`Mehr als ${CUSTOM_MAX} Übungen gehen nicht.`);
+      else list.push(id);
+      mark(b, id); count();
+    },
+  });
+  const rows = [...modal.querySelectorAll('.pickrow')], q = $('#pickq');
+  rows.forEach((b) => mark(b, b.dataset.v));
+  count();
+  q.addEventListener('input', () => {
+    const s = q.value.trim();
+    rows.forEach((b, i) => { const r = s ? nameMatch(all[i].name, s) : 0; b.hidden = r < 0; b.style.order = r * 1000 + i; });
+  });
 }
 
 // ---------- Verlauf ----------
@@ -1605,6 +1889,7 @@ function importData() {
       const data = cleanImport(j.app === 'HomeForm' ? j.data : j);
       if (!data || typeof data !== 'object' || Array.isArray(data) || !data.profile || typeof data.profile !== 'object' || !Array.isArray(data.history)) throw new Error('kein HomeForm-Backup');
       if (!confirm(`Sicherung vom ${j.exported ? new Date(j.exported).toLocaleDateString(LOCALE) : 'unbekannten Datum'} laden? Deine aktuellen Daten werden ersetzt.`)) return;
+      PL = null; clearRun();
       localStorage.setItem(KEY, JSON.stringify(Object.assign(DEFAULTS(), data)));
       location.reload();
     } catch (e) {
@@ -1643,5 +1928,7 @@ function toggleFav(id) {
 
 // ---------- Start ----------
 if (S.profile && accrueJokers(S)) save();
-if (S.profile) TABS.home();
+// Schon Erreichtes ohne Feier eintragen (erstes Öffnen mit dieser Version oder geladene Sicherung)
+if (S.profile && (award().length || !S.badges)) { S.badges ||= {}; save(); }
+if (S.profile) { TABS.home(); askResume(); }
 else startOnboarding();
