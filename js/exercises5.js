@@ -328,7 +328,7 @@ export const EXERCISES5 = [
   {
     id: 'seatedTwist', name: 'Sitzende Drehung', equip: 'none', level: 1,
     muscles: ['unterer Rücken', 'seitlicher Bauch', 'Po'], phases: ['cooldown'], stress: ['back'], sides: true, hold: true,
-    tips: ['Sitzen, ein Bein lang', 'Den anderen Fuß über das lange Bein stellen, Knie zeigt nach oben', 'Oberkörper zum aufgestellten Knie drehen, Ellbogen außen ans Knie', 'Die hintere Hand stützt hinter dem Po, Rücken bleibt lang'],
+    tips: ['Sitzen, ein Bein lang', 'Den anderen Fuß über das lange Bein stellen, Knie zeigt nach oben', 'Oberkörper zum aufgestellten Knie drehen, Ellbogen außen ans Knie', 'Die hintere Hand stützt hinter dem Po, Rücken bleibt lang, Blick über die hintere Schulter'],
     view: 'side', cycle: 7000, yaw: 35, box: { x0: -80 },
     keys: hold3(
       SIT(),

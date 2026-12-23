@@ -87,6 +87,8 @@ for(const ex of EXERCISES){
     if(k>=32&&k<=76){
       assert.ok(P.R.ankle[2]<P.L.ankle[2],'leg not crossed');
       assert.ok(distance(P.L.elbow,P.R.knee)<14,'elbow too far from knee');
+      assert.ok(frames.head[3][2]<.1,'gaze not over back shoulder');
+      assert.ok(P.L.hand[1]<P.L.elbow[1]&&P.L.hand[0]>P.R.knee[0]+15,'front arm not along the knee');
     }
   }
   if(ex.id==='sideKneeElbow'&&k%50===0){

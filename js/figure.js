@@ -611,7 +611,9 @@ function windmillPose(u){
 function seatedTwistPose(u){
   const t=Math.min(u/.31,(1-u)/.23,1);
   const lift=ramp(t/.67),turn=ramp((t-.32)/.68);
-  const p=computePose({hip:[0,10],torso:-8,tw:-46*turn,head:5},'side');
+  // Aufrecht drehen, der Blick geht weiter über die hintere Schulter.
+  const p=computePose({hip:[0,10],torso:-8+6*turn,tw:-55*turn,head:5-4*turn},'side');
+  p.look=38*turn;
   const {L,R}=p;
   L.ankle=[86,8,-10];L.knee=[43,9,-10];L.toe=[89,25,-10];
   R.ankle=[86-50*lift,7+21*Math.sin(Math.PI*lift),10-31*ramp((lift-.28)/.72)];
@@ -626,8 +628,9 @@ function seatedTwistPose(u){
   const elbow=tween([-6,33,-29],outside,reach);
   elbow[2]-=14*arc;
   L.elbow=add(L.sh,mul(norm(sub(elbow,L.sh)),29));
-  const angle=(-36+98*reach)*D2R;
-  L.hand=add(L.elbow,mul(norm([Math.cos(angle),Math.sin(angle),-.32*arc]),27));
+  // Der Unterarm liegt außen am Knie und zeigt nach vorn zum langen Bein.
+  const angle=(-36+16*reach)*D2R;
+  L.hand=add(L.elbow,mul(norm([Math.cos(angle),Math.sin(angle),-.24*arc-.42*reach]),27));
   return p;
 }
 

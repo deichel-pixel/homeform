@@ -452,6 +452,11 @@ export function rig(ex,P,u,previous=P){
  const lower=frame(hip,waist,sub(xyz(P.R.hip),xyz(P.L.hip)));
  const upper=frame(waist,sh,right),neck=frame(sh,head,right);
  neck[0]=at(neck,0,-52,0);
+ // look: Kopf dreht weiter als die Schultern (Grad, zur rechten Seite)
+ if(P.look){
+  const x=rotate(neck[1],negative(neck[3]),P.look*rad);
+  neck[1]=x;neck[3]=cross(x,neck[2]);
+ }
  let p={body,neck,head:[head,...neck.slice(1)],lower,upper};
  const center=between(xyz(P.L.hand),xyz(P.R.hand));
  const shared=ex.db==='one';
