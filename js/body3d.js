@@ -379,10 +379,10 @@ function freeHand(p,ex,s,u,hand,elbow,previous) {
   }else if(id==='figureFour'||id==='happyBaby'){
     dir=unit(mix(f,id==='figureFour'?[s*.2,-.95,.25]:[-s*.16,.79,.58],held));
     x=X;
-  }else if(id==='seatedTwist'&&s>0){
-    dir=unit([.35,-.78,-.75]);x=X;
-  }else if(id==='seatedTwist'&&s<0){
-    x=unit(mix(X,Y,held));
+  }else if(id==='windmill'){
+    dir=f;x=mul(cross(dir,p.upper[2]),s);
+  }else if(id==='seatedTwist'){
+    dir=s>0?unit([.3,-.21,-1]):f;x=X;
   }else if(id==='tableRow'){
     dir=unit([0,1,-.15*s]);
     x=mul(Z,s);
@@ -407,7 +407,7 @@ function freeHand(p,ex,s,u,hand,elbow,previous) {
     p['thumb'+s]=palm;
     return;
   }
-  const bend=id==='chestStretch'||joinedHands.has(id)||id==='crossKneeRaise'||id==='sideKneeElbow'?0:relax*(.25+.22*swing)+curl;
+  const bend=id==='windmill'||id==='seatedTwist'||id==='chestStretch'||joinedHands.has(id)||id==='crossKneeRaise'||id==='sideKneeElbow'?0:relax*(.25+.22*swing)+curl;
   for(let i=0;i<4;i++){
     const angle=bend*(.72+.21*i);
     const y=rotate(palm[2],palm[3],angle);

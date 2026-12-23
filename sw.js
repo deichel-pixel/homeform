@@ -1,5 +1,5 @@
 // HomeForm Service Worker: offline-fähig, aktualisiert sich im Hintergrund
-const CACHE = 'homeform-v40';
+const CACHE = 'homeform-v41';
 const FILES = [
   './', 'index.html', 'manifest.webmanifest', 'css/style.css',
   'js/app.js', 'js/figure.js', 'js/body3d.js', 'js/charts.js', 'js/motion.js', 'js/exercises.js', 'js/exercises2.js', 'js/exercises3.js', 'js/exercises4.js', 'js/exercises5.js', 'js/exercises6.js', 'js/plan.js', 'js/progress.js', 'js/achieve.js', 'js/i18n.js', 'js/lang/en.js', 'js/lang/es.js', 'js/lang/ex-en.js', 'js/lang/ex-es.js',

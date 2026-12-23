@@ -75,6 +75,24 @@ for(const ex of EXERCISES){
       assert.ok(Math.hypot(q.elbow[2]/20,front/12)>1,'elbow inside chest');
     }
   }
+  const distance=(a,b)=>Math.hypot(...a.map((v,i)=>v-b[i]));
+  if(ex.id==='windmill'&&(k===25||k===75)){
+    const [low,high]=k===25?[P.R,P.L]:[P.L,P.R];
+    const tip=low.hand.map((v,i)=>v+15*(v-low.elbow[i])/27);
+    assert.ok(distance(tip,high.toe)<6,'opposite foot out of reach');
+    assert.ok(high.hand[1]-high.sh[1]>54,'upper arm not vertical');
+  }
+  if(ex.id==='seatedTwist'){
+    assert.ok(distance(P.R.hand,[-19,4.2,22])<.1,'support hand moved');
+    if(k>=32&&k<=76){
+      assert.ok(P.R.ankle[2]<P.L.ankle[2],'leg not crossed');
+      assert.ok(distance(P.L.elbow,P.R.knee)<14,'elbow too far from knee');
+    }
+  }
+  if(ex.id==='sideKneeElbow'&&k%50===0){
+    const q=k===50?P.L:P.R;
+    assert.ok(distance(q.elbow,q.knee)<12,'side crunch misses knee');
+  }
   last=frames;
   for(const [name,frame] of Object.entries(frames)){
    assert.ok(frame.flat().every(Number.isFinite),ex.id+' '+name);

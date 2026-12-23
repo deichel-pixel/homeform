@@ -322,10 +322,9 @@ function adjustContacts(ex,p,u) {
       case 'torsoTwist':
         reach(chest(29,-7,s*10),local(6,-32,s*14));
         break;
-      case 'crossKneeRaise':
-      case 'sideKneeElbow': {
-        const side=id==='sideKneeElbow',pull=Math.max(0,s*(side?wave:Math.sin(phase)))**2;
-        reach(add(p.head,local(side?1:-6,side?-9:-5,s*13)),local(7+pull*(side?9:30),1-pull*36,s*(40-18*pull)));
+      case 'crossKneeRaise': {
+        const pull=Math.max(0,s*Math.sin(phase))**2;
+        reach(add(p.head,local(-6,-5,s*13)),local(7+pull*30,1-pull*36,s*(40-18*pull)));
         break;
       }
       case 'neckStretch':
@@ -353,12 +352,6 @@ function adjustContacts(ex,p,u) {
           q.elbow=add(q.sh,mul([Math.sin(a)*Math.cos(b),-Math.cos(a),-Math.sin(a)*Math.sin(b)],29));
           q.hand=add(q.elbow,mul([Math.sin(a)*Math.cos(1.48*lift),-Math.cos(a),-Math.sin(a)*Math.sin(1.48*lift)],27));
         }else reach(add(q.sh,[6+21*hold+11*Math.sin(hold*Math.PI),-55+47*hold,15*hold]),[8,-25,-18]);
-        break;
-      case 'seatedTwist':
-        if(s<0){
-          const arc=Math.sin(hold*Math.PI);
-          reach([-12+50*hold,4+57*hold+12*arc,-22+9*hold-19*arc],[-20,-25,-14]);
-        }
         break;
       case 'stepTouchPull': {
         // Erst den führenden Fuß versetzen, dann mit dem anderen nachsetzen.
@@ -448,7 +441,7 @@ const contactPoses=new Set([
   'quadStretch','diamondPushup','hipCircles','hipThrust','chestStretch','claspedFold',
   'tricepStretch','shoulderStretch','bicycleCrunch','lungeTwist','hipHinge','armSwings',
   'kneeHug','reachUp','figureFour','butterfly','calfStretch','threadNeedle','happyBaby',
-  'kneeToChest','wristStretch','seatedTwist','skaterStep','standingClimber'
+  'kneeToChest','wristStretch','skaterStep','standingClimber'
 ]);
 const relaxedHands=new Set(['stepUp','jumpLunge','march','skipping','starJump','latStretch']);
 function refinePose(p,id,u){
@@ -580,10 +573,6 @@ function refinePose(p,id,u){
         widen(28,1-smooth(t/.68));
         if(s<0)q.hand[2]-=9*t;
         break;
-      case 'seatedTwist':
-        if(s>0){move([-13,5,28],[1,-23,27]);q.elbow[2]+=5*t;}
-        else q.elbow[2]-=5*t;
-        break;
       case 'skaterStep':
         move(q.hand,[-9,-23,s*34]);
         break;
@@ -594,9 +583,83 @@ function refinePose(p,id,u){
   }
 }
 
+const ramp=x=>.5-.5*Math.cos(Math.PI*Math.max(0,Math.min(1,x)));
+const tween=(a,b,t)=>add(a,mul(sub(b,a),t));
+
+// Die Schulterachse dreht sich mit der Vorbeuge. Beide Arme bleiben lang.
+function windmillPose(u){
+  const swing=Math.sin(2*Math.PI*u),k=swing*swing,side=Math.sign(swing);
+  const p=computePose({hip:[-22*k,90-10.1*k],torso:76*k,tw:82*side*k,head:-9*k},'side');
+  const yaw=-side*25*k*D2R,c=Math.cos(yaw),s=Math.sin(yaw);
+  const rotate=([x,y,z])=>[p.hip[0]+(x-p.hip[0])*c-z*s,y,(x-p.hip[0])*s+z*c];
+  for(const key of ['waist','sh','neck','head'])p[key]=rotate(p[key]);
+  for(const sign of [-1,1]){
+    const q=sign>0?p.R:p.L;
+    q.sh=rotate(q.sh);q.waist=rotate(q.waist);
+    q.ankle=[0,7,sign*32];q.toe=[16,3,sign*36];
+    q.knee=ikPole(q.hip,q.ankle,[36,43,sign*31],44,43)[0];
+    const down=sign===side;
+    const goal=down?norm(sub([14,5,-sign*35],q.sh)):[0,1,0];
+    const dir=norm(tween(norm(sub(q.sh,p.sh)),goal,k*k));
+    q.elbow=add(q.sh,mul(dir,29));
+    q.hand=add(q.elbow,mul(dir,27));
+  }
+  return p;
+}
+
+// Erst den Fuß über das lange Bein heben, dann zur aufgestellten Seite drehen.
+function seatedTwistPose(u){
+  const t=Math.min(u/.31,(1-u)/.23,1);
+  const lift=ramp(t/.67),turn=ramp((t-.32)/.68);
+  const p=computePose({hip:[0,10],torso:-8,tw:-46*turn,head:5},'side');
+  const {L,R}=p;
+  L.ankle=[86,8,-10];L.knee=[43,9,-10];L.toe=[89,25,-10];
+  R.ankle=[86-50*lift,7+21*Math.sin(Math.PI*lift),10-31*ramp((lift-.28)/.72)];
+  R.knee=ikPole(R.hip,R.ankle,[24,65,7],44,43)[0];
+  const a=(78-90*lift)*D2R;
+  R.toe=add(R.ankle,[17*Math.cos(a),17*Math.sin(a),0]);
+  R.sh[1]-=4;
+  R.hand=[-19,4.2,22];
+  R.elbow=ikPole(R.sh,R.hand,[-28,33,40],29,27)[0];
+  const reach=ramp(t),arc=Math.sin(Math.PI*reach);
+  const outside=add(R.knee,[0,-5,-11.2]);
+  const elbow=tween([-6,33,-29],outside,reach);
+  elbow[2]-=14*arc;
+  L.elbow=add(L.sh,mul(norm(sub(elbow,L.sh)),29));
+  const angle=(-36+98*reach)*D2R;
+  L.hand=add(L.elbow,mul(norm([Math.cos(angle),Math.sin(angle),-.32*arc]),27));
+  return p;
+}
+
+// Schulter, Schläfe und Ellbogen folgen der Seitneigung. Das Standbein bleibt belastet.
+function sideKneePose(u){
+  const wave=Math.cos(2*Math.PI*u),k=wave*wave,side=Math.sign(wave);
+  const p=computePose({hip:[-3*side*k,93-5*k],torso:side*30*k,cb:side*19*k},'front');
+  const up=norm(sub(p.sh,p.waist)),right=norm(sub(p.R.sh,p.L.sh));
+  for(const sign of [-1,1]){
+    const q=sign>0?p.R:p.L,raise=side===sign?k:0;
+    q.hip=add(p.hip,[0,0,sign*9]);
+    const planted=[0,7,sign*13];
+    const start=ikPole(q.hip,planted,[38,48,sign*12],44,43)[0];
+    const angle=2.0*raise;
+    const kneeDir=norm([.13+.49*raise+.32*Math.sin(raise*Math.PI),-Math.cos(angle),sign*Math.sin(angle)]);
+    const moving=ramp(raise/.16);
+    q.knee=tween(start,add(q.hip,mul(kneeDir,44)),moving);
+    const shin=norm([-.13-.13*raise,-1,sign*(.05+.12*raise)]);
+    q.ankle=tween(planted,add(q.knee,mul(shin,43)),moving);
+    q.toe=add(q.ankle,[16,-4-4*raise,sign*3]);
+    const temple=add(p.head,add([6*raise,0,0],add(mul(up,-7-4*raise),mul(right,sign*13))));
+    const pole=add(q.sh,[4+18*raise,4-36*raise,sign*35*(1-raise)]);
+    [q.elbow,q.hand]=ikPole(q.sh,temple,pole,29,27);
+  }
+  return p;
+}
+
 export function animatedPose(ex,u) {
-  const sample=samplePose(ex,u);
-  const pose=computePose(ex.id==='sideKneeElbow'?{...sample,cb:sample.torso}:sample,ex.view);
+  if(ex.id==='windmill')return windmillPose(u);
+  if(ex.id==='seatedTwist')return seatedTwistPose(u);
+  if(ex.id==='sideKneeElbow')return sideKneePose(u);
+  const pose=computePose(samplePose(ex,u),ex.view);
   adjustContacts(ex,pose,u);
   if(ex.id==='latStretch'){
     for(const s of [-1,1]){
