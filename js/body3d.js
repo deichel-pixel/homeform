@@ -389,7 +389,7 @@ function freeHand(p,ex,s,u,hand,elbow,previous) {
     curl=1.36;
   }else if(id==='doorRow'){
     dir=Z;x=mul(Y,-s);curl=1.25;
-  }else if(id==='calfStretch'){
+  }else if(id==='calfStretch'||id==='standingHamstring'){
     dir=unit(mix(dir,[-s*.14,-.94,.34],held));
     x=mix(x,X,held);
     curl=.32*held;

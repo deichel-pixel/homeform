@@ -94,6 +94,20 @@ for(const ex of EXERCISES){
       assert.ok((chest[0]*arm[0]+chest[1]*arm[1])/Math.hypot(...chest)/Math.hypot(...arm)>.97,'arm not in chest direction');
     }
   }
+  // Vergleich mit dem Übungsheft
+  if(ex.id==='lyingTwist'&&k>=30&&k<=76){
+    assert.ok(distance(P.L.knee,P.R.knee)<17,'knees apart');
+    assert.ok(P.R.knee[1]<12&&P.R.knee[2]>40,'knees not lowered to the side');
+  }
+  if(ex.id==='catCow'&&k===0){
+    assert.ok(distance(P.L.hand,P.L.sh)>54,'cat arms bent');
+    assert.ok(P.head[1]<P.sh[1]-10,'cat chin not tucked');
+  }
+  if(ex.id==='figureFour'&&k>=50&&k<=60){
+    const th=P.L.knee.map((v,i)=>v-P.L.hip[i]);
+    for(const q of [P.L,P.R])assert.ok((q.hand[0]-P.L.hip[0])*th[1]-(q.hand[1]-P.L.hip[1])*th[0]>200,'hands not behind thigh');
+  }
+  if(ex.id==='seatedHamstring'&&k===60)assert.ok(distance(P.R.hand,P.R.ankle)<13,'hands miss feet');
   if(ex.id==='sideKneeElbow'&&k%50===0){
     const q=k===50?P.L:P.R;
     assert.ok(distance(q.elbow,q.knee)<12,'side crunch misses knee');

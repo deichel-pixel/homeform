@@ -441,7 +441,7 @@ const contactPoses=new Set([
   'quadStretch','diamondPushup','hipCircles','hipThrust','chestStretch','claspedFold',
   'tricepStretch','shoulderStretch','bicycleCrunch','lungeTwist','hipHinge','armSwings',
   'kneeHug','reachUp','figureFour','butterfly','calfStretch','threadNeedle','happyBaby',
-  'kneeToChest','wristStretch','skaterStep','standingClimber'
+  'kneeToChest','wristStretch','standingHamstring','skaterStep','standingClimber'
 ]);
 const relaxedHands=new Set(['stepUp','jumpLunge','march','skipping','starJump','latStretch']);
 function refinePose(p,id,u){
@@ -503,7 +503,7 @@ function refinePose(p,id,u){
         break;
       case 'chestStretch':
       case 'claspedFold': {
-        const a=id==='chestStretch'?.12+.67*t:.63+1.01*t;
+        const a=id==='chestStretch'?.12+.94*t:.63+1.01*t;
         const gap=id==='chestStretch'?25*(1-smooth((t-.18)/.82))+2.6:2.6;
         const d=Math.sqrt(55*55-(19-gap)**2);
         move(add(p.sh,add(mul(R,gap*s),add(mul(F,-d*Math.sin(a)),mul(U,-d*Math.cos(a))))),mul(R,s));
@@ -547,9 +547,19 @@ function refinePose(p,id,u){
         widen(28,smooth((p.sh[1]-q.hand[1])/35));
         break;
       case 'figureFour': {
-        const k=smooth(Math.min((u-.18)/.28,(1-u)/.2));
-        const pt=add(mix(p.L.hip,p.L.knee,.65),[-14,2,s*12]);
-        move(mix([-29,59,23*s],pt,k),[4,14,34*s]);
+        const th=norm(sub(p.L.knee,p.L.hip));
+        if(s>0){
+          // Der Knöchel liegt quer auf dem Oberschenkel und wandert mit ihm zur Brust.
+          const c=smooth(Math.min((u-.05)/.17,(.995-u)/.135));
+          const rest=add(mix(p.L.hip,p.L.knee,.86),[-11*th[1],11*th[0],-5]);
+          q.ankle=add(mix(q.ankle,rest,c),[0,20*Math.sin(Math.PI*c),0]);
+          q.knee=ikPole(q.hip,q.ankle,mix([30,50,12],[10,60,75],c),SEG.th,SEG.sh)[0];
+          q.toe=add(q.ankle,mul(norm(mix(sub(q.toe,q.ankle),[-8*th[1]+6,8*th[0]+10,-6],c)),SEG.foot));
+        }
+        // Hände unter dem Schienbein durch hinter den Oberschenkel, also auf die Seite der Füße.
+        const k=smooth(Math.min((u-.3)/.2,(.73-u)/.12));
+        const pt=add(mix(p.L.hip,p.L.knee,.45),[8*th[1],-8*th[0],s*4]);
+        move(mix([-21,26,23*s],pt,k),[4,6,34*s]);
         if(s>0)q.elbow[2]+=6*k;
         break;
       }
@@ -559,6 +569,11 @@ function refinePose(p,id,u){
       case 'calfStretch':
         move(mix([7,91,30*s],add(p.R.knee,[7,14,11*s]),t),[4,-17,27*s]);
         break;
+      case 'standingHamstring': {
+        const th=norm(sub(q.knee,q.hip));
+        move(mix(q.hand,add(mix(q.hip,q.knee,.72),[-9*th[1],9*th[0],s*2]),t),[-14,-10,s*26]);
+        break;
+      }
       case 'threadNeedle':
         if(s<0)move([57,4,-27],[-3,0,-20]);
         else move([q.hand[0]-10,q.hand[1],q.hand[2]],[-22,0,7]);
@@ -567,7 +582,7 @@ function refinePose(p,id,u){
         move(mix([-31,60,22*s],add(q.ankle,[-8,1,s*11]),t),[-16,35,s*6]);
         break;
       case 'kneeToChest':
-        move(mix([-3,6,s*28],add(p.R.knee,[2,14,s*13]),t),[-5,24,s*26]);
+        move(mix([-3,6,s*28],add(p.R.knee,[4,9.5,s*6]),t),[-2,6,s*30]);
         break;
       case 'wristStretch':
         widen(28,1-smooth(t/.68));
@@ -603,6 +618,22 @@ function windmillPose(u){
     const dir=norm(tween(norm(sub(q.sh,p.sh)),goal,k*k));
     q.elbow=add(q.sh,mul(dir,29));
     q.hand=add(q.elbow,mul(dir,27));
+  }
+  return p;
+}
+
+// Becken und beide Beine kippen gemeinsam zur Seite, die Knie bleiben zusammen.
+function lyingTwistPose(ex,u){
+  const p=computePose(samplePose(ex,0),'side');
+  const k=ramp(Math.min(u/.27,(1-u)/.22,1)),tilt=62*k*D2R;
+  p.hip=add(p.hip,[0,4.5*k,0]);
+  for(const s of [-1,1]){
+    const q=s>0?p.R:p.L;
+    const thigh=norm(sub(q.knee,q.hip)),shin=norm(sub(q.ankle,q.knee)),foot=norm(sub(q.toe,q.ankle));
+    q.hip=add(p.hip,[0,-s*9*Math.sin(tilt),s*9*Math.cos(tilt)]);
+    q.knee=add(q.hip,mul(norm(tween(thigh,s>0?[.34,-.06,.94]:[.34,-.13,.95],k)),44));
+    q.ankle=add(q.knee,mul(norm(tween(shin,s>0?[.95,-.03,-.3]:[.95,-.1,-.3],k)),43));
+    q.toe=add(q.ankle,mul(norm(tween(foot,[.42,-.08,.9],k)),17));
   }
   return p;
 }
@@ -665,6 +696,7 @@ function sideKneePose(u){
 export function animatedPose(ex,u) {
   if(ex.id==='windmill')return windmillPose(u);
   if(ex.id==='seatedTwist')return seatedTwistPose(u);
+  if(ex.id==='lyingTwist')return lyingTwistPose(ex,u);
   if(ex.id==='sideKneeElbow')return sideKneePose(u);
   const pose=computePose(samplePose(ex,u),ex.view);
   adjustContacts(ex,pose,u);

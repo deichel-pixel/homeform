@@ -100,8 +100,8 @@ export const EXERCISES5 = [
     tips: ['Vierfüßlerstand: Hände unter den Schultern, Knie unter der Hüfte', 'Ausatmen: Rücken rund machen, Kinn zur Brust', 'Einatmen: Bauch sinkt, Brust und Blick gehen nach vorn', 'Langsam und fließend im Atemrhythmus'],
     view: 'side', cycle: 4000, box: { x0: -115 },
     keys: two(
-      QUAD({ hip: [-10, 53], torso: 70, cb: 42, head: -36 }),
-      QUAD({ hip: [-10, 47], torso: 86, cb: -32, head: 36 }),
+      QUAD({ hip: [-10, 52], torso: 52, cb: 58, head: 28 }),
+      QUAD({ hip: [-10, 47], torso: 86, cb: -32, head: -12 }),
     ),
   },
   {
@@ -185,13 +185,13 @@ export const EXERCISES5 = [
     muscles: ['Po', 'Hüfte'], phases: ['cooldown'], stress: [], sides: true, hold: true,
     tips: ['Rückenlage, beide Füße aufgestellt', 'Einen Knöchel auf das andere Knie legen, das angewinkelte Knie fällt nach außen: Die Beine bilden eine „4“', 'Mit beiden Händen hinter den Oberschenkel des unteren Beins greifen und ihn zur Brust ziehen', 'Dehnung im Po auf der Seite des überkreuzten Beins; Kopf und Schultern bleiben entspannt'],
     view: 'side', cycle: 7000, box: { x0: -100 }, yaw: 130,
-    keys: hold3(
-      // Ausgang: beide Füße aufgestellt → rechter Knöchel auf das linke Knie, rechtes Knie fällt nach außen
-      // → linkes Bein zur Brust ziehen, Hände greifen hinter den linken Oberschenkel
-      SUP({ lR: { f: [39, 8], ft: -5, kp: [30, 50], kpz: 12 } }),
-      SUP({ lL: { f: [36, 8], ft: -5, z: -8 }, lR: { f: [14, 52], z: -2, ft: 20, kp: [30, 30], kpz: 48 } }),
-      SUP({ head: 16, aL: { h: [-8, 34], z: -12 }, aR: { h: [-8, 34], z: 2 }, lL: { f: [27, 58], ft: 10, z: -8, kp: [-14, 70], kpz: -8 }, lR: { f: [-12, 60], z: -2, ft: 30, kp: [14, 40], kpz: 48 } }),
-    ),
+    // Ausgang: beide Füße aufgestellt → rechter Knöchel auf das linke Knie, rechtes Knie fällt nach außen
+    // → linkes Bein zur Brust ziehen, Hände greifen hinter den linken Oberschenkel
+    keys: [
+      { t: 0, pose: SUP({ lR: { f: [39, 8], ft: -5, kp: [30, 50], kpz: 12 } }) },
+      ...[0.22, 0.86].map((t) => ({ t, pose: SUP({ lL: { f: [36, 8], ft: -5, z: -8 }, lR: { f: [8, 52], z: -8, ft: 20, kp: [30, 30], kpz: 60 } }) })),
+      ...[0.46, 0.72].map((t) => ({ t, pose: SUP({ head: 16, lL: { f: [12, 55], ft: 10, z: -8, kp: [-60, 90], kpz: -8 }, lR: { f: [-31, 43], z: -9, ft: 30, kp: [14, 60], kpz: 70 } }) })),
+    ].sort((a, b) => a.t - b.t),
   },
   {
     id: 'butterfly', name: 'Schmetterling', equip: 'none', level: 1,
@@ -212,7 +212,7 @@ export const EXERCISES5 = [
     keys: hold3(
       ST(),
       ST({ hip: [-10, 84], torso: 30, aL: { h: [20, 72] }, aR: { h: [22, 72] }, lR: { f: [36, 7], ft: 60 }, lL: { f: [-12, 7] } }),
-      ST({ hip: [-16, 80], torso: 48, head: -6, aL: { h: [24, 62] }, aR: { h: [26, 62] }, lR: { f: [36, 7], ft: 60 }, lL: { f: [-12, 7] } }),
+      ST({ hip: [-16, 80], torso: 56, head: -12, aL: { h: [24, 62] }, aR: { h: [26, 62] }, lR: { f: [36, 7], ft: 60 }, lL: { f: [-12, 7] } }),
     ),
   },
   {
