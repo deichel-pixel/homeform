@@ -607,6 +607,7 @@ function windmillPose(u){
   return p;
 }
 
+const TWIST_ARM=[.46,-.5,.74];
 // Erst den Fuß über das lange Bein heben, dann zur aufgestellten Seite drehen.
 function seatedTwistPose(u){
   const t=Math.min(u/.31,(1-u)/.23,1);
@@ -623,14 +624,17 @@ function seatedTwistPose(u){
   R.sh[1]-=4;
   R.hand=[-19,4.2,22];
   R.elbow=ikPole(R.sh,R.hand,[-28,33,40],29,27)[0];
-  const reach=ramp(t),arc=Math.sin(Math.PI*reach);
-  const outside=add(R.knee,[0,-5,-11.2]);
-  const elbow=tween([-6,33,-29],outside,reach);
-  elbow[2]-=14*arc;
-  L.elbow=add(L.sh,mul(norm(sub(elbow,L.sh)),29));
-  // Der Unterarm liegt außen am Knie und zeigt nach vorn zum langen Bein.
-  const angle=(-36+16*reach)*D2R;
-  L.hand=add(L.elbow,mul(norm([Math.cos(angle),Math.sin(angle),-.24*arc-.42*reach]),27));
+  // Linker Arm: erst nach vorn heben, über das Knie führen, dann gestreckt
+  // rechts am Knie vorbei in Blickrichtung der Brust.
+  const k=ramp(t);
+  const path=(...d)=>{
+    while(d.length>1)d=d.slice(1).map((v,i)=>tween(d[i],v,k));
+    return norm(d[0]);
+  };
+  const upper=path([.03,-.95,-.34],[1.1,-.35,-.5],[1,.65,.3],TWIST_ARM);
+  const fore=path([.8,-.58,0],[1.1,-.1,-.3],[1,.75,.4],TWIST_ARM);
+  L.elbow=add(L.sh,mul(upper,29));
+  L.hand=add(L.elbow,mul(fore,27));
   return p;
 }
 

@@ -88,7 +88,10 @@ for(const ex of EXERCISES){
       assert.ok(P.R.ankle[2]<P.L.ankle[2],'leg not crossed');
       assert.ok(distance(P.L.elbow,P.R.knee)<14,'elbow too far from knee');
       assert.ok(frames.head[3][2]<.1,'gaze not over back shoulder');
-      assert.ok(P.L.hand[1]<P.L.elbow[1]&&P.L.hand[0]>P.R.knee[0]+15,'front arm not along the knee');
+      assert.ok(distance(P.L.hand,P.L.sh)>55.5,'front arm not straight');
+      assert.ok(P.L.elbow[2]>P.R.knee[2]+8&&P.L.hand[2]>P.R.knee[2]+25,'front arm on the wrong side of the knee');
+      const chest=[P.R.sh[2]-P.L.sh[2],P.L.sh[0]-P.R.sh[0]],arm=[P.L.hand[0]-P.L.sh[0],P.L.hand[2]-P.L.sh[2]];
+      assert.ok((chest[0]*arm[0]+chest[1]*arm[1])/Math.hypot(...chest)/Math.hypot(...arm)>.97,'arm not in chest direction');
     }
   }
   if(ex.id==='sideKneeElbow'&&k%50===0){
